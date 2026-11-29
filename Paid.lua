@@ -452,7 +452,7 @@ tabs.strength.workerLoop = function()
     while tabs.strength.running do
         local now = os.clock()
         local elapsed = now - tabs.strength.lastLoopAt
-        if elapsed > 0.05 then elapsed = 0.05 end
+        if elapsed > 0.01 then elapsed = 0.01 end
         tabs.strength.lastLoopAt = now
 
         local rate = tabs.strength.repSpeed
@@ -462,7 +462,7 @@ tabs.strength.workerLoop = function()
         if tokens > maxBurst then tokens = maxBurst end
         tabs.strength.sendTokens = tokens
 
-        local burstLimit = math.ceil(rate * 0.05)
+        local burstLimit = math.ceil(rate * 0.01)
         if burstLimit < 1 then burstLimit = 1 end
         if burstLimit > maxBurst then burstLimit = maxBurst end
 
@@ -533,7 +533,7 @@ task.spawn(function()
     while true do
         tabs.strength.updateRuntime()
         tabs.strength.calculatePace()
-        task.wait(0.5)
+        task.wait(0.01)
     end
 end)
 
