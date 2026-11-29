@@ -1,6 +1,17 @@
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
+-- 🔧 Global servisler (Boss/Kill/Rock crash olmasın diye EN BAŞTA)
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
+local StatsService = game:GetService("Stats")
+local Lighting = game:GetService("Lighting")
+local StarterGui = game:GetService("StarterGui")
+
 local pastebinUrl = "https://pastebin.com/raw/pbkBFCQt"
 
 local success, result = pcall(function()
@@ -29,7 +40,7 @@ print("✅ Whitelist onaylandı!")
 
 local library = loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/KryvexGui%20(3).txt", true))()
 
-local window = library:AddWindow("Kryvex Paid | Hi ######", {
+local window = library:AddWindow("Kryvex Paid | By WozzyLaco | Good Day", {
     title_bar = {
         Color3.fromRGB(175, 20, 230),
         Color3.fromRGB(85, 10, 115),
@@ -47,11 +58,21 @@ local window = library:AddWindow("Kryvex Paid | Hi ######", {
     can_resize = true
 })
 
--- 🔥 TÜM TABLARI EN BAŞTA OLUŞTUR
-local tabRebirth = window:AddTab("Fast Rebirth")
-local tabStrength = window:AddTab("Fast Strength")
-local Misc = window:AddTab("Miscellaneous")
-local credits = window:AddTab("Credits")
+--==================================================
+-- TÜM TABLARI İSTENEN SIRADA OLUŞTUR
+-- Fast Rebirth → Fast Strength → Farm → Kill → Rock → Boss → Rebirths → Stats → Teleport → Misc → Credits
+--==================================================
+local tabRebirth   = window:AddTab("Fast Rebirth")
+local tabStrength  = window:AddTab("Fast Strength")
+local AutoFarm     = window:AddTab("Farm")
+local Killer       = window:AddTab("Kill")
+local Rock         = window:AddTab("Rock")
+local Boss         = window:AddTab("Boss")
+local rebirths     = window:AddTab("Rebirths")
+local Stats        = window:AddTab("Stats")
+local Teleport     = window:AddTab("Teleport")
+local Misc         = window:AddTab("Miscellaneous")
+local credits      = window:AddTab("Credits")
 
 tabRebirth:AddLabel("👀 Fast Rebirth").TextSize = 21
 
@@ -65,7 +86,6 @@ local services = {
 }
 
 local replicatedStorage = services.replicatedstorage
-local rebirths = tabRebirth
 
 --// FORMAT
 local suffixes = {
@@ -537,7 +557,9 @@ task.spawn(function()
     end
 end)
 
-local AutoFarm = window:AddTab("Farm")
+--==================================================
+-- FARM TAB
+--==================================================
 AutoFarm:AddLabel("Tools Farm")
 
 local repsPerTick = 1
@@ -842,176 +864,9 @@ createGymFarm(FrostFolder, "🏋️ Auto Frost Lift", CFrame.new(-2917.62, 42.60
 createGymFarm(FrostFolder, "💪 Auto Frost Bench Press", CFrame.new(-3022.97, 41.31, -197.51), "rep")
 createGymFarm(FrostFolder, "🦵 Auto Frost Squat", CFrame.new(-2720.66, 27.85, -590.72), "rep")
 
-
-
-
-
-local rebirths = window:AddTab("Rebirths")
-local targetRebirthValue = 10
-
-rebirths:AddTextBox("🔢 Rebirth Target", function(text)
-    local newValue = tonumber(text)
-    if newValue and newValue > 0 then
-        targetRebirthValue = newValue
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "Updated Goal",
-            Text = "New goal: " .. tostring(targetRebirthValue) .. " rebirths",
-            Duration = 0
-        })
-    end
-end)
-
-local infiniteSwitch
-local targetSwitch = rebirths:AddSwitch("🔄 Auto Rebirth Target", function(bool)
-    _G.targetRebirthActive = bool
-    if bool then
-        if _G.infiniteRebirthActive and infiniteSwitch then
-            infiniteSwitch:Set(false)
-            _G.infiniteRebirthActive = false
-        end
-        spawn(function()
-            while _G.targetRebirthActive and wait(0.1) do
-                local currentRebirths = LocalPlayer.leaderstats.Rebirths.Value
-                if currentRebirths >= targetRebirthValue then
-                    targetSwitch:Set(false)
-                    _G.targetRebirthActive = false
-                    game:GetService("StarterGui"):SetCore("SendNotification", {
-                        Title = "Goal Reached",
-                        Text = "You Have Reached " .. tostring(targetRebirthValue) .. " renacimientos",
-                        Duration = 5
-                    })
-                    break
-                end
-                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-            end
-        end)
-    end
-end, "automatic rebirth until reaching the goal")
-
-infiniteSwitch = rebirths:AddSwitch("♾️ Auto Rebirth (Infinitely)", function(bool)
-    _G.infiniteRebirthActive = bool
-    if bool then
-        if _G.targetRebirthActive and targetSwitch then
-            targetSwitch:Set(false)
-            _G.targetRebirthActive = false
-        end
-        spawn(function()
-            while _G.infiniteRebirthActive and wait(0.1) do
-                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-            end
-        end)
-    end
-end, "rebirth infinitely")
-
-local sizeSwitch = rebirths:AddSwitch("Auto Size 1📏", function(bool)
-    _G.autoSizeActive = bool
-    if bool then
-        spawn(function()
-            while _G.autoSizeActive and wait() do
-                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 1)
-            end
-        end)
-    end
-end, "Size 1")
-
-local sizeSwitch2 = rebirths:AddSwitch("Auto Size 2📏", function(bool)
-    _G.autoSizeActive2 = bool
-    if bool then
-        spawn(function()
-            while _G.autoSizeActive2 and wait() do
-                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
-            end
-        end)
-    end
-end, "Size 2")
-
-local teleportSwitch = rebirths:AddSwitch("👑 Auto Teleport to Muscle King", function(bool)
-    _G.teleportActive = bool
-    if bool then
-        spawn(function()
-            while _G.teleportActive and wait() do
-                if LocalPlayer.Character then
-                    LocalPlayer.Character:MoveTo(Vector3.new(-8771, 85, -5830))
-                end
-            end
-        end)
-    end
-end, "Tp to Mk")
-
-local blockedFrames = {
-    "strengthFrame",
-    "durabilityFrame",
-    "agilityFrame",
-    "evilKarmaFrame",
-    "goodKarmaFrame",
-}
-
-local frameSwitch = rebirths:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
-    if bool then
-        for _, name in ipairs(blockedFrames) do
-            local frame = replicatedStorage:FindFirstChild(name)
-            if frame and frame:IsA("GuiObject") then frame.Visible = false end
-        end
-        if not _G.frameMonitorConnection then
-            _G.frameMonitorConnection = replicatedStorage.ChildAdded:Connect(function(child)
-                for _, name in ipairs(blockedFrames) do
-                    if child.Name == name and child:IsA("GuiObject") then child.Visible = false end
-                end
-            end)
-        end
-    else
-        for _, name in ipairs(blockedFrames) do
-            local frame = replicatedStorage:FindFirstChild(name)
-            if frame and frame:IsA("GuiObject") then frame.Visible = true end
-        end
-        if _G.frameMonitorConnection then
-            _G.frameMonitorConnection:Disconnect()
-            _G.frameMonitorConnection = nil
-        end
-    end
-end)
-frameSwitch:Set(false)
-
-local selectedUltimate = nil
-local autoBuyActive = false
-local ultimateRemote = ReplicatedStorage:WaitForChild("rEvents"):WaitForChild("ultimatesRemote")
-
-local upgradeDropdown = rebirths:AddDropdown("📦 Select Ultımate", function(choice)
-    selectedUltimate = choice
-end)
-
-local items = {
-    "RepSpeed", "PetSlot", "ItemCapacity", "DailySpin",
-    "ChestRewards", "QuestRewards", "MuscleMind", "JungleSwift",
-    "InfernalHealth", "GalaxyGains", "DemonDamage", "GoldenRebirth"
-}
-
-for _, itemName in ipairs(items) do
-    upgradeDropdown:Add(itemName)
-end
-
-rebirths:AddSwitch("🔄 Auto Buy Selected", function(state)
-    autoBuyActive = state
-    if autoBuyActive then
-        task.spawn(function()
-            while autoBuyActive do
-                if selectedUltimate then
-                    pcall(function()
-                        ultimateRemote:InvokeServer("upgradeUltimate", selectedUltimate)
-                    end)
-                end
-                task.wait(0.5)
-            end
-        end)
-    end
-end)
-
-
-
-
-
-local Killer = window:AddTab("Kill")
-
+--==================================================
+-- KILL TAB
+--==================================================
 local autoGoodKarma = false
 local autoBadKarma = false
 local autoKill = false
@@ -1537,12 +1392,9 @@ Killer:AddSwitch("Death Ring", function(state)
     end
 end)
 
-
-
-
-
-local Rock = window:AddTab("Rock")
-
+--==================================================
+-- ROCK TAB
+--==================================================
 function gettool()
     for i, v in pairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
         if v.Name == "Punch" and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
@@ -1937,12 +1789,9 @@ Rock:AddSwitch("👊 Start Rock V2 Farm", function(Value)
     end
 end)
 
-
-
-
-
-local Boss = window:AddTab("Boss")
-
+--==================================================
+-- BOSS TAB
+--==================================================
 Boss:AddLabel("👹 Boss Farming:")
 Boss.StatusLabel = Boss:AddLabel("Status: Waiting for Boss")
 Boss.BossLabel = Boss:AddLabel("Boss: None")
@@ -1964,7 +1813,7 @@ Boss.Data = {
     DodgeStomps = false
 }
 
-local function formatNumber(num)
+local function formatNumberBoss(num)
     if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
     if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
     if num >= 1e12 then return string.format("%.2fT", num/1e12) end
@@ -2078,7 +1927,7 @@ local function attackBoss(model, health, maxHealth, hitbox)
         end)
     end
     Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-    Boss.HealthLabel.Text = "Health: " .. formatNumber(health and health.Value or 0) .. " / " .. formatNumber(maxHealth and maxHealth.Value or 0)
+    Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
 end
 
 local function collectChest(generation)
@@ -2126,7 +1975,7 @@ task.spawn(function()
             local model, health, maxHealth, hitbox = findActiveBoss()
             if model then
                 Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-                Boss.HealthLabel.Text = "Health: " .. formatNumber(health and health.Value or 0) .. " / " .. formatNumber(maxHealth and maxHealth.Value or 0)
+                Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
                 Boss.NextBossLabel.Text = "Next Boss: Current boss active"
             else
                 Boss.BossLabel.Text = "Boss: None"
@@ -2183,298 +2032,231 @@ Boss.AutoFarmSwitch = Boss:AddSwitch("Auto Farm Boss", function(state)
     end)
 end)
 
+--==================================================
+-- REBIRTHS TAB (AYRI)
+--==================================================
+rebirths:AddLabel("♻️ Auto Rebirth").TextSize = 21
 
-local pets = window:AddTab("Pets")
-pets:AddLabel("💰 Auto Buy")
+local targetRebirthValue = 10
 
-local selectedPet = "Orange Hedgehog"
-local autoHatchPet = false
-
-local petDropdown = pets:AddDropdown("🐢 Select Pet", function(text)
-    selectedPet = text:match("^(.-)%s*%(.-%)$") or text
-end)
-
-local petList = {
-    "Orange Hedgehog (Basic)", "Silver Dog (Basic)", "Red Kitty (Basic)", "Blue Birdie (Basic)", "Blue Bunny (Basic)", "Core Pup (Basic)",
-    "Green Butterfly (Rare)", "Yellow Butterfly (Rare)", "Magic Butterfly (Rare)", "Volt Talon (Rare)",
-    "Red Dragon (Epic)", "Purple Dragon (Epic)", "Blue Firecaster (Epic)", "Red Firecaster (Epic)", "Green Firecaster (Epic)", "Reactor Bea (Epic)",
-    "Golden Viking (Legendary)", "Gold Warrior (Legendary)", "Infernal Dragon (Legendary)", "Dark Golem (Legendary)", "Muscle Sensei (Legendary)", "Plasma Ravager (Legendary)",
-    "Orange Pegasus (Unique)", "White Pegasus (Unique)", "Blue Pheonix (Unique)", "Golden Pheonix (Unique)", "White Pheonix (Unique)", "Crimson Falcon (Unique)", "Purple Falcon (Unique)", "Ultra Birdie (Unique)", "Dark Vampy (Unique)", "Frostwave Legends Penguin (Unique)", "Dark Legends Manticore (Unique)", "Darkstar Hunter (Unique)", "Lightning Strike Phantom (Unique)", "Cybernetic Showdown Dragon (Unique)", "Phantom Genesis Dragon (Unique)", "Eternal Strike Leviathan (Unique)", "Ultimate Supernova Pegasus (Unique)", "Titan Reactor (Unique)", "Neon Guardian (Unique)", "Apex Overlord (Unique)"
-}
-
-for _, petName in ipairs(petList) do petDropdown:Add(petName) end
-
-pets:AddSwitch("Auto Open Pet", function(bool)
-    autoHatchPet = bool
-    if bool then
-        spawn(function()
-            while autoHatchPet and selectedPet ~= "" do
-                local petShopRemote = ReplicatedStorage.rEvents:FindFirstChild("cPetShopRemote") or ReplicatedStorage:FindFirstChild("cPetShopRemote")
-                local runtimeFolder = ReplicatedStorage:FindFirstChild("shared") and ReplicatedStorage.shared:FindFirstChild("runtime") and ReplicatedStorage.shared.runtime:FindFirstChild("cPetShopFolder")
-                local petToOpen = runtimeFolder and runtimeFolder:FindFirstChild(selectedPet)
-                if petToOpen and petShopRemote then
-                    pcall(function() petShopRemote:InvokeServer(petToOpen) end)
-                end
-                task.wait(0.1)
-            end
-        end)
+rebirths:AddTextBox("🔢 Rebirth Target", function(text)
+    local newValue = tonumber(text)
+    if newValue and newValue > 0 then
+        targetRebirthValue = newValue
+        StarterGui:SetCore("SendNotification", {
+            Title = "Updated Goal",
+            Text = "New goal: " .. tostring(targetRebirthValue) .. " rebirths",
+            Duration = 0
+        })
     end
 end)
 
-pets:AddLabel("💫 Auto Buy Aura")
-
-local selectedAura = "Blue Aura"
-local autoHatchAura = false
-
-local auraDropdown = pets:AddDropdown("💫 Select Aura", function(text)
-    selectedAura = text:match("^(.-)%s*%(.-%)$") or text
-end)
-
-local auraList = {
-    "Blue Aura (Basic)", "Green Aura (Basic)", "Yellow Aura (Basic)", "Purple Aura (Basic)", "Red Aura (Basic)",
-    "Electro (Rare)", "Lightning (Rare)", "Dark Electro (Rare)", "Dark Lightning (Rare)",
-    "Azure Tundra (Epic)", "Dark Storm (Epic)", "Inferno (Epic)", "Muscle King (Epic)", "Power Lightning (Epic)", "Purple Nova (Epic)",
-    "Supernova (Legendary)", "Ultra Inferno (Legendary)", "Enchanted Mirage (Unique)", "Astral Electro (Unique)", "Eternal Megastrike (Unique)", "Grand Supernova (Unique)", "Entropic Blast (Unique)", "Ultra Mirage (Unique)", "Unstable Mirage (Unique)"
-}
-
-for _, auraName in ipairs(auraList) do auraDropdown:Add(auraName) end
-
-pets:AddSwitch("Auto Open Aura", function(bool)
-    autoHatchAura = bool
+local infiniteSwitch
+local targetSwitch = rebirths:AddSwitch("🔄 Auto Rebirth Target", function(bool)
+    _G.targetRebirthActive = bool
     if bool then
+        if _G.infiniteRebirthActive and infiniteSwitch then
+            infiniteSwitch:Set(false)
+            _G.infiniteRebirthActive = false
+        end
         spawn(function()
-            while autoHatchAura and selectedAura ~= "" do
-                local petShopRemote = ReplicatedStorage.rEvents:FindFirstChild("cPetShopRemote") or ReplicatedStorage:FindFirstChild("cPetShopRemote")
-                local runtimeFolder = ReplicatedStorage:FindFirstChild("shared") and ReplicatedStorage.shared:FindFirstChild("runtime") and ReplicatedStorage.shared.runtime:FindFirstChild("cPetShopFolder")
-                local auraToOpen = runtimeFolder and runtimeFolder:FindFirstChild(selectedAura)
-                if auraToOpen and petShopRemote then
-                    pcall(function() petShopRemote:InvokeServer(auraToOpen) end)
+            while _G.targetRebirthActive and wait(0.1) do
+                local currentRebirths = LocalPlayer.leaderstats.Rebirths.Value
+                if currentRebirths >= targetRebirthValue then
+                    targetSwitch:Set(false)
+                    _G.targetRebirthActive = false
+                    StarterGui:SetCore("SendNotification", {
+                        Title = "Goal Reached",
+                        Text = "You Have Reached " .. tostring(targetRebirthValue) .. " renacimientos",
+                        Duration = 5
+                    })
+                    break
                 end
-                task.wait(0.1)
+                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
             end
         end)
     end
-end)
+end, "automatic rebirth until reaching the goal")
 
-pets:AddLabel("----------------------------")
-pets:AddLabel("✨ Auto Evolve Pet")
+infiniteSwitch = rebirths:AddSwitch("♾️ Auto Rebirth (Infinitely)", function(bool)
+    _G.infiniteRebirthActive = bool
+    if bool then
+        if _G.targetRebirthActive and targetSwitch then
+            targetSwitch:Set(false)
+            _G.targetRebirthActive = false
+        end
+        spawn(function()
+            while _G.infiniteRebirthActive and wait(0.1) do
+                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+            end
+        end)
+    end
+end, "rebirth infinitely")
 
-local selectedEvolvePet = ""
-local autoEvolvePet = false
+local sizeSwitch = rebirths:AddSwitch("Auto Size 1📏", function(bool)
+    _G.autoSizeActive = bool
+    if bool then
+        spawn(function()
+            while _G.autoSizeActive and wait() do
+                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 1)
+            end
+        end)
+    end
+end, "Size 1")
 
-local evolvePetDropdown = pets:AddDropdown("🐾 Select Pet to Evolve", function(text)
-    selectedEvolvePet = text:match("^(.-)%s*%(.-%)$") or text
-end)
+local sizeSwitch2 = rebirths:AddSwitch("Auto Size 2📏", function(bool)
+    _G.autoSizeActive2 = bool
+    if bool then
+        spawn(function()
+            while _G.autoSizeActive2 and wait() do
+                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
+            end
+        end)
+    end
+end, "Size 2")
 
-local evolveList = {
-    "Orange Hedgehog (Basic)", "Silver Dog (Basic)", "Red Kitty (Basic)", "Blue Birdie (Basic)", "Blue Bunny (Basic)", "Core Pup (Basic)", "Blue Aura (Basic)", "Green Aura (Basic)", "Purple Aura (Basic)", "Red Aura (Basic)", "Yellow Aura (Basic)",
-    "Dark Vampy (Advanced)", "Dark Golem (Advanced)", "Green Butterfly (Advanced)", "Yellow Butterfly (Advanced)",
-    "Crimson Falcon (Rare)", "Purple Dragon (Rare)", "Orange Pegasus (Rare)", "Purple Falcon (Rare)", "Red Dragon (Rare)", "White Pegasus (Rare)", "Frostwave Legends Penguin (Rare)", "Phantom Genesis Dragon (Rare)", "Eternal Strike Leviathan (Rare)", "Volt Talon (Rare)", "Magic Butterfly (Rare)", "Blue Firecaster (Rare)", "Red Firecaster (Rare)", "Green Firecaster (Rare)", "Ultra Inferno (Rare)",
-    "Blue Pheonix (Epic)", "Golden Pheonix (Epic)", "White Pheonix (Epic)", "Dark Legends Manticore (Epic)", "Ultimate Supernova Pegasus (Epic)", "Lightning Strike Phantom (Epic)", "Golden Viking (Epic)", "Reactor Bea (Epic)", "Gold Warrior (Epic)", "Azure Tundra (Epic)", "Grand Supernova (Epic)",
-    "Infernal Dragon (Unique)", "Ultra Birdie (Unique)", "Aether Spirit Bunny (Unique)", "Cybernetic Showdown Dragon (Unique)", "Darkstar Hunter (Unique)", "Muscle Sensei (Unique)", "Neon Guardian (Unique)", "Apex Overlord (Unique)", "Plasma Ravager (Unique)", "Titan Reactor (Unique)", "Muscle King (Unique)", "Entropic Blast (Unique)", "Eternal Megastrike (Unique)"
+local teleportSwitch = rebirths:AddSwitch("👑 Auto Teleport to Muscle King", function(bool)
+    _G.teleportActive = bool
+    if bool then
+        spawn(function()
+            while _G.teleportActive and wait() do
+                if LocalPlayer.Character then
+                    LocalPlayer.Character:MoveTo(Vector3.new(-8771, 85, -5830))
+                end
+            end
+        end)
+    end
+end, "Tp to Mk")
+
+local blockedFramesReb = {
+    "strengthFrame",
+    "durabilityFrame",
+    "agilityFrame",
+    "evilKarmaFrame",
+    "goodKarmaFrame",
 }
 
-for _, item in ipairs(evolveList) do evolvePetDropdown:Add(item) end
+local frameSwitch = rebirths:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
+    if bool then
+        for _, name in ipairs(blockedFramesReb) do
+            local frame = replicatedStorage:FindFirstChild(name)
+            if frame and frame:IsA("GuiObject") then frame.Visible = false end
+        end
+        if not _G.frameMonitorConnection then
+            _G.frameMonitorConnection = replicatedStorage.ChildAdded:Connect(function(child)
+                for _, name in ipairs(blockedFramesReb) do
+                    if child.Name == name and child:IsA("GuiObject") then child.Visible = false end
+                end
+            end)
+        end
+    else
+        for _, name in ipairs(blockedFramesReb) do
+            local frame = replicatedStorage:FindFirstChild(name)
+            if frame and frame:IsA("GuiObject") then frame.Visible = true end
+        end
+        if _G.frameMonitorConnection then
+            _G.frameMonitorConnection:Disconnect()
+            _G.frameMonitorConnection = nil
+        end
+    end
+end)
+frameSwitch:Set(false)
 
-pets:AddSwitch("🎯 Auto Evolve Selected Pet", function(state)
-    autoEvolvePet = state
-    if state then
-        if selectedEvolvePet == "" then return end
-        local petName = selectedEvolvePet:match("^(.-)%s*%(")
-        if not petName then petName = selectedEvolvePet end
+local selectedUltimate = nil
+local autoBuyActive = false
+local ultimateRemote = ReplicatedStorage:WaitForChild("rEvents"):WaitForChild("ultimatesRemote")
+
+local upgradeDropdown = rebirths:AddDropdown("📦 Select Ultımate", function(choice)
+    selectedUltimate = choice
+end)
+
+local items = {
+    "RepSpeed", "PetSlot", "ItemCapacity", "DailySpin",
+    "ChestRewards", "QuestRewards", "MuscleMind", "JungleSwift",
+    "InfernalHealth", "GalaxyGains", "DemonDamage", "GoldenRebirth"
+}
+
+for _, itemName in ipairs(items) do
+    upgradeDropdown:Add(itemName)
+end
+
+rebirths:AddSwitch("🔄 Auto Buy Selected", function(state)
+    autoBuyActive = state
+    if autoBuyActive then
         task.spawn(function()
-            local maxAttempts = 1000
-            while autoEvolvePet do
-                pcall(function()
-                    ReplicatedStorage.rEvents.petEvolveEvent:FireServer("evolvePet", petName)
-                end)
+            while autoBuyActive do
+                if selectedUltimate then
+                    pcall(function()
+                        ultimateRemote:InvokeServer("upgradeUltimate", selectedUltimate)
+                    end)
+                end
                 task.wait(0.5)
-                if maxAttempts <= 0 then autoEvolvePet = false; break end
-                maxAttempts = maxAttempts - 1
             end
         end)
     end
 end)
-
-pets:AddButton("⚡ Quick Evolve (1x)", function()
-    if selectedEvolvePet == "" then return end
-    local petName = selectedEvolvePet:match("^(.-)%s*%(") or selectedEvolvePet
-    pcall(function()
-        ReplicatedStorage.rEvents.petEvolveEvent:FireServer("evolvePet", petName)
-    end)
-end)
-
-pets:AddButton("💥 Quick Evolve (10x)", function()
-    if selectedEvolvePet == "" then return end
-    local petName = selectedEvolvePet:match("^(.-)%s*%(") or selectedEvolvePet
-    for i = 1, 10 do
-        pcall(function()
-            ReplicatedStorage.rEvents.petEvolveEvent:FireServer("evolvePet", petName)
-        end)
-        task.wait(0.1)
-    end
-end)
-
-pets:AddLabel("----------------------------")
-pets:AddLabel("💎 Trade System")
-
-local running = false
-local selectedTarget = nil
-local selectedPet = nil
-
-local playerDropdown = pets:AddDropdown("👤 Choose Player", function(name)
-    local username = name:match(" | (.+)") or name
-    selectedTarget = game:GetService("Players"):FindFirstChild(username)
-end)
-
-local function updatePlayerList(p)
-    if p ~= LocalPlayer then playerDropdown:Add(p.DisplayName .. " | " .. p.Name) end
-end
-
-for _, player in ipairs(Players:GetPlayers()) do updatePlayerList(player) end
-Players.PlayerAdded:Connect(updatePlayerList)
-
-local petDropdown = pets:AddDropdown("🐈 Choose Pet", function(text) 
-    selectedPet = text:match("^(.-)%s*%(.-%)$") or text 
-end)
-
-for _, name in ipairs(petList) do petDropdown:Add(name) end
-
-pets:AddSwitch("📫 Auto Trade", function(state)
-    running = state
-    if not state then return end
-    task.spawn(function()
-        while running do
-            if selectedTarget and selectedPet then
-                local tradingEvent = ReplicatedStorage.rEvents.tradingEvent
-                local pf = LocalPlayer:FindFirstChild("petsFolder")
-                if pf then
-                    local folders = { pf:FindFirstChild("Basic"), pf:FindFirstChild("Advanced"), pf:FindFirstChild("Rare"), pf:FindFirstChild("Epic"), pf:FindFirstChild("Unique") }
-                    tradingEvent:FireServer("sendTradeRequest", selectedTarget)
-                    task.wait(1.5) 
-                    local offered = 0
-                    for _, folder in ipairs(folders) do
-                        if folder and running and offered < 6 then
-                            local petsToOffer = folder:GetChildren()
-                            for i = 1, #petsToOffer do
-                                local pet = petsToOffer[i]
-                                if not running or offered >= 6 then break end
-                                if pet.Name == selectedPet then
-                                    tradingEvent:FireServer("offerItem", pet)
-                                    offered = offered + 1
-                                    task.wait(0.1) 
-                                end
-                            end
-                        end
-                    end
-                    if running then tradingEvent:FireServer("acceptTrade") end
-                end
-            end
-            task.wait(1) 
-        end
-    end)
-end)
-
-
-
-
-local estadisticas = window:AddTab("Stats")
-
-local SelectPlayerName = ""
-local PlayerDrop = estadisticas:AddDropdown("Select Player", function(Value)
-    SelectPlayerName = Value:match("| (.+)")
-    previousValues = {}
-end)
-
-local Playerslist = {}
-for _, Plr in pairs(Players:GetPlayers()) do
-    table.insert(Playerslist, Plr.DisplayName .. " | " .. Plr.Name)
-end
-for _, AddPlr in ipairs(Playerslist) do PlayerDrop:Add(AddPlr) end
-
-local function FormatNumberWithCommas(number)
-    local formatted = tostring(number):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-    return formatted:gsub("^,", "")
-end
-
-local function FormatAbbreviated(number)
-    local abbreviations = {"", "K", "M", "B", "T", "Qa", "Qi"}
-    local abbreviationIndex = 1
-    while number >= 1000 do number = number / 1000; abbreviationIndex = abbreviationIndex + 1 end
-    return string.format("%.2f", number) .. abbreviations[abbreviationIndex]
-end
-
-local function FormatDisplay(value)
-    return "[ " .. FormatNumberWithCommas(value) .. " | " .. FormatAbbreviated(value) .. " ]"
-end
-
-local previousValues = {}
-local Update = estadisticas:AddLabel("")
-local Update1 = estadisticas:AddLabel("")
-local Update2 = estadisticas:AddLabel("")
-local Update3 = estadisticas:AddLabel("")
-local Update4 = estadisticas:AddLabel("")
-local Update5 = estadisticas:AddLabel("")
-local Update6 = estadisticas:AddLabel("")
-local Update9 = estadisticas:AddLabel("")
-local Update10 = estadisticas:AddLabel("")
-local Update11 = estadisticas:AddLabel("")
-local Update12 = estadisticas:AddLabel("")
-local Update13 = estadisticas:AddLabel("")
-
-task.spawn(function()
-    while task.wait(0) do
-        if SelectPlayerName ~= "" then
-            local player = Players:FindFirstChild(SelectPlayerName)
-            if player then
-                if player:FindFirstChild("Gems") then Update1.Text = "💎 Gems: " .. FormatDisplay(player.Gems.Value) end
-                if player:FindFirstChild("Agility") then Update3.Text = "⚡️ Agility: " .. FormatDisplay(player.Agility.Value) end
-                if player:FindFirstChild("Durability") then Update4.Text = "👊 Durability: " .. FormatDisplay(player.Durability.Value) end
-                if player:FindFirstChild("muscleKingTime") then Update6.Text = "🕣 Muscle King Time: " .. FormatDisplay(player.muscleKingTime.Value) end
-                if player:FindFirstChild("customSize") then Update10.Text = "📏 Custom Size: " .. FormatDisplay(player.customSize.Value) end
-                if player:FindFirstChild("customSpeed") then Update11.Text = "⚡️ Custom Speed: " .. FormatDisplay(player.customSpeed.Value) end
-                if player:FindFirstChild("evilKarma") then Update12.Text = "😈 Evil Karma: " .. FormatDisplay(player.evilKarma.Value) end
-                if player:FindFirstChild("goodKarma") then Update13.Text = "😇 Good Karma: " .. FormatDisplay(player.goodKarma.Value) end
-                local leaderstats = player:FindFirstChild("leaderstats")
-                if leaderstats then
-                    if leaderstats:FindFirstChild("Strength") then Update.Text = "💪 Strength: " .. FormatDisplay(leaderstats.Strength.Value) end
-                    if leaderstats:FindFirstChild("Rebirths") then Update2.Text = "🪽 Rebirth: " .. FormatDisplay(leaderstats.Rebirths.Value) end
-                    if leaderstats:FindFirstChild("Kills") then Update5.Text = "🔪 Kills: " .. FormatDisplay(leaderstats.Kills.Value) end
-                end
-                Update9.Text = "📍 Current Map: " .. (player:FindFirstChild("currentMap") and tostring(player.currentMap.Value) or "Unknown")
-            end
-        end
-    end
-end)
-
-
-
-
-local teleport = window:AddTab("Teleport")
-
-local function tp(pos, name)
-    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-    char:WaitForChild("HumanoidRootPart").CFrame = CFrame.new(pos)
-    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Kryvex Hub", Text = name .. " ışınlanıldı", Duration = 2})
-end
-
-teleport:AddButton("🏠 Spawn", function() tp(Vector3.new(2, 8, 115), "Spawn") end)
-teleport:AddButton("🔮 Secret Area", function() tp(Vector3.new(1947, 2, 6191), "Secret Area") end)
-teleport:AddButton("🏝️ Tiny Island", function() tp(Vector3.new(-34, 7, 1903), "Tiny Island") end)
-teleport:AddButton("❄️ Frozen Island", function() tp(Vector3.new(-2600, 3, -403), "Frozen Island") end)
-teleport:AddButton("⚡ Mythical Island", function() tp(Vector3.new(2255, 7, 1071), "Mythical Island") end)
-teleport:AddButton("🔥 Hell Island", function() tp(Vector3.new(-6768, 7, -1287), "Hell Island") end)
-teleport:AddButton("🛡️ Legend Island", function() tp(Vector3.new(4604, 991, -3887), "Legend Island") end)
-teleport:AddButton("👑 Muscle King", function() tp(Vector3.new(-8646, 17, -5738), "Muscle King") end)
-teleport:AddButton("🌴 Jungle Island", function() tp(Vector3.new(-8659, 6, 2384), "Jungle Island") end)
-teleport:AddButton("⚙️ Industrial Gym", function() tp(Vector3.new(-5350, 57, 4929), "Industrial Gym") end)
-teleport:AddButton("⚔️ Brawl Regular", function() tp(Vector3.new(-1849, 20, -6335), "Brawl Regular") end)
-teleport:AddButton("🏜️ Brawl Desert", function() tp(Vector3.new(960, 17, -7398), "Brawl Desert") end)
-teleport:AddButton("🌋 Brawl Lava", function() tp(Vector3.new(4471, 119, -8836), "Brawl Lava") end)
-
 
 --==================================================
--- MISC TAB (ARTIK DOĞRU YERDE)
+-- STATS TAB
+--==================================================
+Stats:AddLabel("📊 Live Stats").TextSize = 21
+
+local statsStrength = Stats:AddLabel("Strength: ...")
+local statsDurability = Stats:AddLabel("Durability: ...")
+local statsRebirths = Stats:AddLabel("Rebirths: ...")
+local statsAgility = Stats:AddLabel("Agility: ...")
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            local ls = LocalPlayer:FindFirstChild("leaderstats")
+            if ls then
+                if ls:FindFirstChild("Strength") then statsStrength.Text = "Strength: " .. formatNumber(ls.Strength.Value) end
+                if ls:FindFirstChild("Rebirths") then statsRebirths.Text = "Rebirths: " .. formatNumber(ls.Rebirths.Value) end
+            end
+            local dur = LocalPlayer:FindFirstChild("Durability")
+            if dur then statsDurability.Text = "Durability: " .. formatNumber(dur.Value) end
+            local agi = LocalPlayer:FindFirstChild("Agility")
+            if agi then statsAgility.Text = "Agility: " .. formatNumber(agi.Value) end
+        end)
+        task.wait(1)
+    end
+end)
+
+--==================================================
+-- TELEPORT TAB
+--==================================================
+Teleport:AddLabel("🌀 Teleport").TextSize = 21
+
+local tpLocations = {
+    ["Spawn"]            = Vector3.new(-230, 8, -102),
+    ["Jungle Gym"]       = Vector3.new(-8652, 45, 2088),
+    ["Industrial Gym"]   = Vector3.new(-5492, 81, 4644),
+    ["Legends Gym"]      = Vector3.new(4532, 1025, -4002),
+    ["Mythical Gym"]     = Vector3.new(2486, 31, 847),
+    ["Frost Gym"]        = Vector3.new(-2917, 42, -211),
+    ["Muscle King Gym"]  = Vector3.new(-8771, 85, -5830),
+    ["Tiny Rock"]        = Vector3.new(18, 5, 2093),
+    ["Starter Rock"]     = Vector3.new(182, 5, -151),
+    ["Frost Rock"]       = Vector3.new(-2590, 5, -241),
+    ["Mythical Rock"]    = Vector3.new(2224, 5, 1251),
+    ["Eternal Rock"]     = Vector3.new(-7223, 5, -1259),
+    ["Legend Rock"]      = Vector3.new(4141, 989, -4029),
+    ["Muscle King Rock"] = Vector3.new(-9040, 6, -6057),
+    ["Jungle Rock"]      = Vector3.new(-7706, 4, 2918),
+}
+
+for name, pos in pairs(tpLocations) do
+    Teleport:AddButton("📍 " .. name, function()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = CFrame.new(pos)
+        end
+    end)
+end
+
+--==================================================
+-- MISC TAB
 --==================================================
 Misc:AddLabel("🎮 MISC").TextSize = 21
 
@@ -2487,7 +2269,7 @@ Misc:AddSwitch("🔒 Lock Position", function(Value)
         if not root then return end
         local savedPosition = root.Position
         if _G.LockPositionConnection then _G.LockPositionConnection:Disconnect() end
-        _G.LockPositionConnection = game:GetService("RunService").Heartbeat:Connect(function()
+        _G.LockPositionConnection = RunService.Heartbeat:Connect(function()
             if not Value then return end
             local cc = player.Character
             local cr = cc and cc:FindFirstChild("HumanoidRootPart")
@@ -2503,8 +2285,6 @@ Misc:AddSwitch("🔒 Lock Position", function(Value)
 end)
 
 Misc:AddButton("⚡ Anti Lag", function()
-    local Workspace = game:GetService("Workspace")
-    local Lighting = game:GetService("Lighting")
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
             obj.Enabled = false
@@ -2563,7 +2343,7 @@ Misc:AddSwitch("📏 Auto Size 2", function(bool)
         task.spawn(function()
             while _G.AutoSize2 do
                 pcall(function()
-                    game:GetService("ReplicatedStorage").rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
+                    ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
                 end)
                 task.wait(0.1)
             end
@@ -2578,7 +2358,7 @@ end)
 
 Misc:AddSwitch("⚡️ Set Speed", function(Value)
     _G.SetSpeedEnabled = Value
-    local Character = game.Players.LocalPlayer.Character
+    local Character = LocalPlayer.Character
     local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
     if Humanoid then
         Humanoid.WalkSpeed = Value and (_G.SetSpeedValue or 16) or 16
@@ -2592,7 +2372,7 @@ end)
 
 Misc:AddSwitch("📏 Set Size", function(Value)
     _G.SetSizeEnabled = Value
-    local Character = game.Players.LocalPlayer.Character
+    local Character = LocalPlayer.Character
     local HumanoidRootPart = Character and Character:FindFirstChild("HumanoidRootPart")
     if HumanoidRootPart then
         if Value then
@@ -2606,8 +2386,7 @@ Misc:AddSwitch("📏 Set Size", function(Value)
 end)
 
 local function claimChests()
-    local lp = game:GetService("Players").LocalPlayer
-    local char = lp.Character
+    local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if root then
         local oldCF = root.CFrame
@@ -2640,8 +2419,8 @@ Misc:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
             local frame = replicatedStorage:FindFirstChild(name)
             if frame and frame:IsA("GuiObject") then frame.Visible = false end
         end
-        if not _G.frameMonitorConnection then
-            _G.frameMonitorConnection = replicatedStorage.ChildAdded:Connect(function(child)
+        if not _G.frameMonitorConnection2 then
+            _G.frameMonitorConnection2 = replicatedStorage.ChildAdded:Connect(function(child)
                 for _, name in ipairs(blockedFrames) do
                     if child.Name == name and child:IsA("GuiObject") then
                         child.Visible = false
@@ -2654,9 +2433,9 @@ Misc:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
             local frame = replicatedStorage:FindFirstChild(name)
             if frame and frame:IsA("GuiObject") then frame.Visible = true end
         end
-        if _G.frameMonitorConnection then
-            _G.frameMonitorConnection:Disconnect()
-            _G.frameMonitorConnection = nil
+        if _G.frameMonitorConnection2 then
+            _G.frameMonitorConnection2:Disconnect()
+            _G.frameMonitorConnection2 = nil
         end
     end
 end)
@@ -2667,7 +2446,6 @@ Misc:AddSwitch("🎰 Auto Fortune Wheel", function(Value)
         task.spawn(function()
             while _G.autoFortuneWheelActive do
                 pcall(function()
-                    local ReplicatedStorage = game:GetService("ReplicatedStorage")
                     local wheelRemote = ReplicatedStorage.rEvents:FindFirstChild("openFortuneWheelRemote")
                     local wheelChance = ReplicatedStorage:FindFirstChild("shared")
                         and ReplicatedStorage.shared:FindFirstChild("catalogs")
@@ -2684,12 +2462,6 @@ Misc:AddSwitch("🎰 Auto Fortune Wheel", function(Value)
 end)
 
 -- ANTI AFK
-local VirtualInputManager = game:GetService("VirtualInputManager")
-local RunService = game:GetService("RunService")
-local Stats = game:GetService("Stats")
-local UserInputService = game:GetService("UserInputService")
-local Player = Players.LocalPlayer
-
 local AntiAfkEnabled = false
 local AntiAfkThread = nil
 local AntiAfkStartTime = 0
@@ -2698,91 +2470,87 @@ local AntiAfkGui = Instance.new("ScreenGui")
 AntiAfkGui.Name = "KryvexAntiAfk"
 AntiAfkGui.ResetOnSpawn = false
 AntiAfkGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-AntiAfkGui.Parent = Player:WaitForChild("PlayerGui")
+AntiAfkGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 190, 0, 115)
-Frame.Position = UDim2.new(0.5, -95, 0, 20)
-Frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-Frame.BorderSizePixel = 0
-Frame.Active = true
-Frame.Visible = false
-Frame.Parent = AntiAfkGui
-Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
-local Stroke = Instance.new("UIStroke")
-Stroke.Color = Color3.fromRGB(255, 35, 35); Stroke.Thickness = 2; Stroke.Parent = Frame
+local AfkFrame = Instance.new("Frame")
+AfkFrame.Size = UDim2.new(0, 190, 0, 115)
+AfkFrame.Position = UDim2.new(0.5, -95, 0, 20)
+AfkFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+AfkFrame.BorderSizePixel = 0
+AfkFrame.Active = true
+AfkFrame.Visible = false
+AfkFrame.Parent = AntiAfkGui
+Instance.new("UICorner", AfkFrame).CornerRadius = UDim.new(0, 10)
+local AfkStroke = Instance.new("UIStroke")
+AfkStroke.Color = Color3.fromRGB(255, 35, 35); AfkStroke.Thickness = 2; AfkStroke.Parent = AfkFrame
 
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 30)
-Title.BackgroundTransparency = 1
-Title.Text = "KRYVEX // AFK"
-Title.TextColor3 = Color3.fromRGB(255, 45, 45)
-Title.TextSize = 17
-Title.Font = Enum.Font.GothamBold
-Title.Active = true
-Title.Parent = Frame
+local AfkTitle = Instance.new("TextLabel")
+AfkTitle.Size = UDim2.new(1, 0, 0, 30)
+AfkTitle.BackgroundTransparency = 1
+AfkTitle.Text = "KRYVEX // AFK"
+AfkTitle.TextColor3 = Color3.fromRGB(255, 45, 45)
+AfkTitle.TextSize = 17
+AfkTitle.Font = Enum.Font.GothamBold
+AfkTitle.Active = true
+AfkTitle.Parent = AfkFrame
 
-local TimeLabel = Instance.new("TextLabel")
-TimeLabel.Position = UDim2.new(0, 0, 0, 29)
-TimeLabel.Size = UDim2.new(1, 0, 0, 30)
-TimeLabel.BackgroundTransparency = 1
-TimeLabel.Text = "00:00:00"
-TimeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-TimeLabel.TextSize = 21
-TimeLabel.Font = Enum.Font.GothamBold
-TimeLabel.Active = true
-TimeLabel.Parent = Frame
+local AfkTimeLabel = Instance.new("TextLabel")
+AfkTimeLabel.Position = UDim2.new(0, 0, 0, 29)
+AfkTimeLabel.Size = UDim2.new(1, 0, 0, 30)
+AfkTimeLabel.BackgroundTransparency = 1
+AfkTimeLabel.Text = "00:00:00"
+AfkTimeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+AfkTimeLabel.TextSize = 21
+AfkTimeLabel.Font = Enum.Font.GothamBold
+AfkTimeLabel.Parent = AfkFrame
 
-local FPSLabel = Instance.new("TextLabel")
-FPSLabel.Position = UDim2.new(0, 5, 0, 61)
-FPSLabel.Size = UDim2.new(0.5, -5, 0, 25)
-FPSLabel.BackgroundTransparency = 1
-FPSLabel.Text = "FPS: 0"
-FPSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
-FPSLabel.TextSize = 14
-FPSLabel.Font = Enum.Font.GothamSemibold
-FPSLabel.Active = true
-FPSLabel.Parent = Frame
+local AfkFPSLabel = Instance.new("TextLabel")
+AfkFPSLabel.Position = UDim2.new(0, 5, 0, 61)
+AfkFPSLabel.Size = UDim2.new(0.5, -5, 0, 25)
+AfkFPSLabel.BackgroundTransparency = 1
+AfkFPSLabel.Text = "FPS: 0"
+AfkFPSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+AfkFPSLabel.TextSize = 14
+AfkFPSLabel.Font = Enum.Font.GothamSemibold
+AfkFPSLabel.Parent = AfkFrame
 
-local MSLabel = Instance.new("TextLabel")
-MSLabel.Position = UDim2.new(0.5, 0, 0, 61)
-MSLabel.Size = UDim2.new(0.5, -5, 0, 25)
-MSLabel.BackgroundTransparency = 1
-MSLabel.Text = "MS: 0"
-MSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
-MSLabel.TextSize = 14
-MSLabel.Font = Enum.Font.GothamSemibold
-MSLabel.Active = true
-MSLabel.Parent = Frame
+local AfkMSLabel = Instance.new("TextLabel")
+AfkMSLabel.Position = UDim2.new(0.5, 0, 0, 61)
+AfkMSLabel.Size = UDim2.new(0.5, -5, 0, 25)
+AfkMSLabel.BackgroundTransparency = 1
+AfkMSLabel.Text = "MS: 0"
+AfkMSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+AfkMSLabel.TextSize = 14
+AfkMSLabel.Font = Enum.Font.GothamSemibold
+AfkMSLabel.Parent = AfkFrame
 
-local Status = Instance.new("TextLabel")
-Status.Position = UDim2.new(0, 0, 0, 87)
-Status.Size = UDim2.new(1, 0, 0, 22)
-Status.BackgroundTransparency = 1
-Status.Text = "● ACTIVE"
-Status.TextColor3 = Color3.fromRGB(255, 45, 45)
-Status.TextSize = 12
-Status.Font = Enum.Font.Gotham
-Status.Active = true
-Status.Parent = Frame
+local AfkStatus = Instance.new("TextLabel")
+AfkStatus.Position = UDim2.new(0, 0, 0, 87)
+AfkStatus.Size = UDim2.new(1, 0, 0, 22)
+AfkStatus.BackgroundTransparency = 1
+AfkStatus.Text = "● ACTIVE"
+AfkStatus.TextColor3 = Color3.fromRGB(255, 45, 45)
+AfkStatus.TextSize = 12
+AfkStatus.Font = Enum.Font.Gotham
+AfkStatus.Parent = AfkFrame
 
 local Dragging, DragInput, DragStart, StartPosition = false, nil, nil, nil
 local function UpdateDrag(Input)
     if not Dragging then return end
     local Delta = Input.Position - DragStart
-    Frame.Position = UDim2.new(StartPosition.X.Scale, StartPosition.X.Offset + Delta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + Delta.Y)
+    AfkFrame.Position = UDim2.new(StartPosition.X.Scale, StartPosition.X.Offset + Delta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + Delta.Y)
 end
 local function StartDrag(Input)
     if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-        Dragging = true; DragStart = Input.Position; StartPosition = Frame.Position; DragInput = Input
+        Dragging = true; DragStart = Input.Position; StartPosition = AfkFrame.Position; DragInput = Input
         Input.Changed:Connect(function()
             if Input.UserInputState == Enum.UserInputState.End then Dragging = false; DragInput = nil end
         end)
     end
 end
-Frame.InputBegan:Connect(StartDrag); Title.InputBegan:Connect(StartDrag)
-TimeLabel.InputBegan:Connect(StartDrag); FPSLabel.InputBegan:Connect(StartDrag)
-MSLabel.InputBegan:Connect(StartDrag); Status.InputBegan:Connect(StartDrag)
+AfkFrame.InputBegan:Connect(StartDrag); AfkTitle.InputBegan:Connect(StartDrag)
+AfkTimeLabel.InputBegan:Connect(StartDrag); AfkFPSLabel.InputBegan:Connect(StartDrag)
+AfkMSLabel.InputBegan:Connect(StartDrag); AfkStatus.InputBegan:Connect(StartDrag)
 UserInputService.InputChanged:Connect(function(Input)
     if Input == DragInput or Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
         UpdateDrag(Input)
@@ -2795,14 +2563,14 @@ RunService.RenderStepped:Connect(function()
     local Now = os.clock()
     if Now - LastFPSTime >= 1 then
         FPS = FrameCount; FrameCount = 0; LastFPSTime = Now
-        if AntiAfkEnabled then FPSLabel.Text = "FPS: " .. FPS end
+        if AntiAfkEnabled then AfkFPSLabel.Text = "FPS: " .. FPS end
     end
 end)
 
 local function GetPing()
     local Ping = 0
     pcall(function()
-        local Network = Stats:FindFirstChild("Network")
+        local Network = StatsService:FindFirstChild("Network")
         if Network then
             local ServerStats = Network:FindFirstChild("ServerStatsItem")
             if ServerStats then
@@ -2824,22 +2592,22 @@ task.spawn(function()
             local Minutes = math.floor((Elapsed % 3600) / 60)
             local Seconds = Elapsed % 60
             if Days > 0 then
-                TimeLabel.Text = string.format("%02d:%02d:%02d:%02d", Days, Hours, Minutes, Seconds)
+                AfkTimeLabel.Text = string.format("%02d:%02d:%02d:%02d", Days, Hours, Minutes, Seconds)
             else
-                TimeLabel.Text = string.format("%02d:%02d:%02d", Hours, Minutes, Seconds)
+                AfkTimeLabel.Text = string.format("%02d:%02d:%02d", Hours, Minutes, Seconds)
             end
-            MSLabel.Text = "MS: " .. GetPing()
+            AfkMSLabel.Text = "MS: " .. GetPing()
         end
     end
 end)
 
 Misc:AddSwitch("⏰ Anti Afk", function(Value)
     AntiAfkEnabled = Value
-    Frame.Visible = Value
+    AfkFrame.Visible = Value
     if Value then
         AntiAfkStartTime = os.clock()
-        TimeLabel.Text = "00:00:00"; FPSLabel.Text = "FPS: " .. FPS
-        MSLabel.Text = "MS: " .. GetPing(); Status.Text = "● ACTIVE"
+        AfkTimeLabel.Text = "00:00:00"; AfkFPSLabel.Text = "FPS: " .. FPS
+        AfkMSLabel.Text = "MS: " .. GetPing(); AfkStatus.Text = "● ACTIVE"
         if AntiAfkThread then task.cancel(AntiAfkThread) end
         AntiAfkThread = task.spawn(function()
             while AntiAfkEnabled do
@@ -2859,14 +2627,13 @@ Misc:AddSwitch("⏰ Anti Afk", function(Value)
             end
         end)
     else
-        Status.Text = "● DISABLED"
+        AfkStatus.Text = "● DISABLED"
         if AntiAfkThread then task.cancel(AntiAfkThread); AntiAfkThread = nil end
     end
 end)
 
 local FPSBoostEnabled = false
 Misc:AddButton("⚡ FPS Boost", function()
-    local Lighting = game:GetService("Lighting")
     local Terrain = workspace:FindFirstChildOfClass("Terrain")
     FPSBoostEnabled = not FPSBoostEnabled
     if FPSBoostEnabled then
@@ -2881,7 +2648,7 @@ Misc:AddButton("⚡ FPS Boost", function()
                 Terrain.Decoration = false
             end)
         end
-        for _, v in ipairs(workspace:GetDescendants()) do
+        for _, v in ipairs(Workspace:GetDescendants()) do
             if v:IsA("BasePart") then pcall(function() v.CastShadow = false end) end
         end
     else
@@ -2889,15 +2656,13 @@ Misc:AddButton("⚡ FPS Boost", function()
         for _, v in ipairs(Lighting:GetChildren()) do
             if v:IsA("PostEffect") then v.Enabled = true end
         end
-        for _, v in ipairs(workspace:GetDescendants()) do
+        for _, v in ipairs(Workspace:GetDescendants()) do
             if v:IsA("BasePart") then pcall(function() v.CastShadow = true end) end
         end
     end
 end)
 
 Misc:AddButton("👻 Hide Effects", function()
-    local Workspace = game:GetService("Workspace")
-    local Lighting = game:GetService("Lighting")
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
             obj.Enabled = false
@@ -2910,28 +2675,26 @@ end)
 
 Misc:AddLabel(" 🌦️ Change Time ")
 local timeDropdown = Misc:AddDropdown("Change Time", function(selection)
-    local lighting = game:GetService("Lighting")
-    if selection == "Night" then lighting.ClockTime = 0
-    elseif selection == "Day" then lighting.ClockTime = 12
-    elseif selection == "Midnight" then lighting.ClockTime = 6 end
-    game:GetService("StarterGui"):SetCore("SendNotification", {
+    if selection == "Night" then Lighting.ClockTime = 0
+    elseif selection == "Day" then Lighting.ClockTime = 12
+    elseif selection == "Midnight" then Lighting.ClockTime = 6 end
+    StarterGui:SetCore("SendNotification", {
         Title = "Changed Time", Text = "the time has been changed: " .. selection, Duration = 0
     })
 end)
 timeDropdown:Add("Night"); timeDropdown:Add("Day"); timeDropdown:Add("Midnight")
 
 Misc:AddButton("💎 Gamepass AutoLift", function()
-    local gamepassFolder = game:GetService("ReplicatedStorage").gamepassIds
-    local player = game:GetService("Players").LocalPlayer
+    local gamepassFolder = ReplicatedStorage.gamepassIds
     for _, gamepass in pairs(gamepassFolder:GetChildren()) do
         local value = Instance.new("IntValue")
         value.Name = gamepass.Name; value.Value = gamepass.Value
-        value.Parent = player.ownedGamepasses
+        value.Parent = LocalPlayer.ownedGamepasses
     end
 end, "🔓 Unlock AutoLift Pass")
 
 local function createParts()
-    local character = game.Players.LocalPlayer.Character
+    local character = LocalPlayer.Character
     if not character then return end
     local hrp = character:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
@@ -2943,7 +2706,7 @@ local function createParts()
     waterPart.Anchored = true
     waterPart.Parent = workspace
     waterPart.CFrame = CFrame.new(hrp.Position.X, 0.5, hrp.Position.Z)
-    _G.WaterWalkConnection = game:GetService("RunService").Heartbeat:Connect(function()
+    _G.WaterWalkConnection = RunService.Heartbeat:Connect(function()
         if character and character:FindFirstChild("HumanoidRootPart") then
             local pos = character.HumanoidRootPart.Position
             waterPart.CFrame = CFrame.new(pos.X, 0.5, pos.Z)
@@ -2965,20 +2728,20 @@ end)
 
 Misc:AddButton("🔄 Rejoin Game", function()
     local ScreenGui = Instance.new("ScreenGui")
-    local Frame = Instance.new("Frame")
+    local Frame2 = Instance.new("Frame")
     local TextLabel = Instance.new("TextLabel")
     local YesButton = Instance.new("TextButton")
     local NoButton = Instance.new("TextButton")
     ScreenGui.Parent = game:GetService("CoreGui")
     ScreenGui.Name = "RejoinConfirm"
-    Frame.Parent = ScreenGui
-    Frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    Frame.Position = UDim2.new(0.5, -125, 0.5, -75)
-    Frame.Size = UDim2.new(0, 250, 0, 150)
-    Frame.BorderSizePixel = 0
-    Frame.Active = true; Frame.Draggable = true
-    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
-    TextLabel.Parent = Frame
+    Frame2.Parent = ScreenGui
+    Frame2.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    Frame2.Position = UDim2.new(0.5, -125, 0.5, -75)
+    Frame2.Size = UDim2.new(0, 250, 0, 150)
+    Frame2.BorderSizePixel = 0
+    Frame2.Active = true; Frame2.Draggable = true
+    Instance.new("UICorner", Frame2).CornerRadius = UDim.new(0, 10)
+    TextLabel.Parent = Frame2
     TextLabel.BackgroundTransparency = 1
     TextLabel.Position = UDim2.new(0, 10, 0, 20)
     TextLabel.Size = UDim2.new(0, 230, 0, 50)
@@ -2986,7 +2749,7 @@ Misc:AddButton("🔄 Rejoin Game", function()
     TextLabel.Text = "Are you sure you want to rejoin?"
     TextLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
     TextLabel.TextSize = 16; TextLabel.TextWrapped = true
-    YesButton.Parent = Frame
+    YesButton.Parent = Frame2
     YesButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
     YesButton.Position = UDim2.new(0, 25, 0, 90)
     YesButton.Size = UDim2.new(0, 85, 0, 35)
@@ -2994,7 +2757,7 @@ Misc:AddButton("🔄 Rejoin Game", function()
     YesButton.Text = "YES"; YesButton.TextColor3 = Color3.fromRGB(255, 255, 255)
     YesButton.TextSize = 14
     Instance.new("UICorner", YesButton).CornerRadius = UDim.new(0, 6)
-    NoButton.Parent = Frame
+    NoButton.Parent = Frame2
     NoButton.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
     NoButton.Position = UDim2.new(0, 140, 0, 90)
     NoButton.Size = UDim2.new(0, 85, 0, 35)
@@ -3003,14 +2766,13 @@ Misc:AddButton("🔄 Rejoin Game", function()
     NoButton.TextSize = 14
     Instance.new("UICorner", NoButton).CornerRadius = UDim.new(0, 6)
     YesButton.MouseButton1Click:Connect(function()
-        game:GetService("TeleportService"):Teleport(game.PlaceId, game.Players.LocalPlayer)
+        game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
     end)
     NoButton.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
 end)
 
 Misc:AddSwitch("🧱 Anti Knockback", function(Value)
-    local playerName = game.Players.LocalPlayer.Name
-    local char = game.Workspace:FindFirstChild(playerName)
+    local char = workspace:FindFirstChild(LocalPlayer.Name)
     if not char then return end
     local rootPart = char:FindFirstChild("HumanoidRootPart")
     if not rootPart then return end
@@ -3026,14 +2788,12 @@ Misc:AddSwitch("🧱 Anti Knockback", function(Value)
     end
 end)
 
-local RunService2 = game:GetService("RunService")
-local player2 = Players.LocalPlayer
 local noclipEnabled, noclipConnection = false, nil
 local function startNoclip()
     if noclipConnection then noclipConnection:Disconnect() end
-    noclipConnection = RunService2.Stepped:Connect(function()
-        if noclipEnabled and player2.Character then
-            for _, part in pairs(player2.Character:GetDescendants()) do
+    noclipConnection = RunService.Stepped:Connect(function()
+        if noclipEnabled and LocalPlayer.Character then
+            for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
                 if part:IsA("BasePart") then part.CanCollide = false end
             end
         end
@@ -3045,14 +2805,14 @@ Misc:AddSwitch("👻 No Clip", function(bool)
     if noclipEnabled then startNoclip()
     else
         if noclipConnection then noclipConnection:Disconnect(); noclipConnection = nil end
-        if player2.Character then
-            for _, part in pairs(player2.Character:GetDescendants()) do
+        if LocalPlayer.Character then
+            for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
                 if part:IsA("BasePart") then part.CanCollide = true end
             end
         end
     end
 end)
-player2.CharacterAdded:Connect(function()
+LocalPlayer.CharacterAdded:Connect(function()
     if noclipEnabled then task.wait(0.1); startNoclip() end
 end)
 
