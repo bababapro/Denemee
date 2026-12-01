@@ -2817,6 +2817,514 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 
 --==================================================
+-- EXTRA TAB (NEW)
+--==================================================
+local Extra = window:AddTab("Extra")
+
+--==================================================
+-- AUTO EGG EATER - SEPARATE TOGGLES
+--==================================================
+Extra:AddLabel("🍳 Auto Egg Eater").TextSize = 21
+Extra:AddLabel("Select your preferred egg eating interval below").TextSize = 14
+
+_G.EggTimers = _G.EggTimers or {}
+
+local eggTimes = {
+    {minutes = 30,  label = "🥚 Eat Egg Every 30 Minutes"},
+    {minutes = 60,  label = "🥚 Eat Egg Every 60 Minutes"},
+    {minutes = 90,  label = "🥚 Eat Egg Every 90 Minutes"},
+    {minutes = 120, label = "🥚 Eat Egg Every 120 Minutes"},
+    {minutes = 150, label = "🥚 Eat Egg Every 150 Minutes"},
+    {minutes = 180, label = "🥚 Eat Egg Every 180 Minutes"},
+    {minutes = 210, label = "🥚 Eat Egg Every 210 Minutes"},
+    {minutes = 240, label = "🥚 Eat Egg Every 240 Minutes"},
+}
+
+local function eatEgg()
+    local Player = game:GetService("Players").LocalPlayer
+    local Backpack = Player:FindFirstChild("Backpack")
+    local Character = Player.Character
+    if not Backpack or not Character then return end
+    local Egg = nil
+    for _, item in ipairs(Backpack:GetChildren()) do
+        if item:IsA("Tool") and string.find(string.lower(item.Name), "egg") then
+            Egg = item
+            break
+        end
+    end
+    if not Egg then return end
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    if not Humanoid then return end
+    Humanoid:EquipTool(Egg)
+    task.wait(0.5)
+    Egg:Activate()
+    task.wait(0.5)
+    local PlayerGui = Player:FindFirstChild("PlayerGui")
+    if PlayerGui then
+        for _, obj in ipairs(PlayerGui:GetDescendants()) do
+            if obj:IsA("TextButton") then
+                local text = string.lower(obj.Text or "")
+                if text == "evet" or text == "yes" then
+                    pcall(function() obj:Activate() end)
+                    break
+                end
+            end
+        end
+    end
+end
+
+for _, eggData in ipairs(eggTimes) do
+    local minutes = eggData.minutes
+    _G.EggTimers[minutes] = false
+    Extra:AddSwitch(eggData.label, function(Value)
+        _G.EggTimers[minutes] = Value
+        if Value then
+            task.spawn(function()
+                while _G.EggTimers[minutes] do
+                    eatEgg()
+                    task.wait(minutes * 60)
+                end
+            end)
+        end
+    end)
+end
+
+--==================================================
+-- WHEEL & ENERGY INFO
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("🎰 Wheel & Energy Info").TextSize = 21
+
+local wheelLabel = Extra:AddLabel("🎡 Wheel Spins Left: 0")
+local energyLabel = Extra:AddLabel("⚡ Energy Drinks: 0")
+local eggCountLabel = Extra:AddLabel("🥚 Egg Count: 0")
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            local lp = game:GetService("Players").LocalPlayer
+
+            -- Wheel spins
+            local wheelChance = 0
+            local shared = game:GetService("ReplicatedStorage"):FindFirstChild("shared")
+            if shared then
+                local catalogs = shared:FindFirstChild("catalogs")
+                if catalogs then
+                    local fortuneWheel = catalogs:FindFirstChild("fortuneWheelChances")
+                    if fortuneWheel then
+                        local wheel = fortuneWheel:FindFirstChild("Fortune Wheel")
+                        if wheel then
+                            wheelChance = wheel.Value or 0
+                        end
+                    end
+                end
+            end
+            if wheelChance == 0 then
+                wheelChance = lp:GetAttribute("FortuneWheelSpins") or 0
+            end
+            wheelLabel.Text = "🎡 Wheel Spins Left: " .. tostring(wheelChance)
+
+            -- Energy drinks
+            local energyCount = 0
+            local backpack = lp:FindFirstChild("Backpack")
+            if backpack then
+                for _, item in ipairs(backpack:GetChildren()) do
+                    if item:IsA("Tool") then
+                        local name = string.lower(item.Name)
+                        if string.find(name, "energy") or string.find(name, "drink") then
+                            energyCount = energyCount + 1
+                        end
+                    end
+                end
+            end
+            energyLabel.Text = "⚡ Energy Drinks: " .. energyCount
+
+            -- Egg count
+            local eggCount = 0
+            if backpack then
+                for _, item in ipairs(backpack:GetChildren()) do
+                    if item:IsA("Tool") and string.find(string.lower(item.Name), "egg") then
+                        eggCount = eggCount + 1
+                    end
+                end
+            end
+            eggCountLabel.Text = "🥚 Egg Count: " .. eggCount
+        end)
+        task.wait(2)
+    end
+end)
+
+--==================================================
+-- DATE & TIME
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("📅 Date & Time").TextSize = 21
+
+local dateLabel = Extra:AddLabel("📅 Date: --")
+local timeLabel = Extra:AddLabel("🕐 Time: --")
+local dayLabel = Extra:AddLabel("📆 Day: --")
+local holidayLabel = Extra:AddLabel("🎊 Days Until New Year: --")
+
+task.spawn(function()
+    while true do
+        local now = os.date("*t")
+        local dayNames = {
+            "Sunday", "Monday", "Tuesday", "Wednesday",
+            "Thursday", "Friday", "Saturday"
+        }
+        local monthNames = {
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        }
+        dateLabel.Text = string.format("📅 Date: %d %s %d", now.day, monthNames[now.month], now.year)
+        timeLabel.Text = string.format("🕐 Time: %02d:%02d:%02d", now.hour, now.min, now.sec)
+        dayLabel.Text = "📆 Day: " .. dayNames[now.wday]
+
+        local currentTime = os.time()
+        local currentYear = tonumber(os.date("%Y"))
+        local newYear = os.time({year = currentYear + 1, month = 1, day = 1, hour = 0, min = 0, sec = 0})
+        local diff = math.floor((newYear - currentTime) / 86400)
+        holidayLabel.Text = "🎊 Days Until New Year: " .. diff
+
+        task.wait(1)
+    end
+end)
+
+--==================================================
+-- ANTI AFK (ENHANCED PANEL)
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("⏰ Anti AFK (Enhanced)").TextSize = 21
+
+local AntiAfk2Enabled = false
+local AntiAfk2StartTime = 0
+local AntiAfk2Thread = nil
+local AntiAfk2Frame = nil
+local AntiAfk2FPS = 0
+
+local function getPing()
+    local ping = 0
+    pcall(function()
+        local network = StatsService:FindFirstChild("Network")
+        if network then
+            local serverStats = network:FindFirstChild("ServerStatsItem")
+            if serverStats then
+                local dataPing = serverStats:FindFirstChild("Data Ping")
+                if dataPing then
+                    ping = math.floor(dataPing:GetValue())
+                end
+            end
+        end
+    end)
+    return ping
+end
+
+local function createAntiAfkPanel()
+    if AntiAfk2Frame then
+        AntiAfk2Frame:Destroy()
+        AntiAfk2Frame = nil
+    end
+
+    local CoreGuiSvc = game:GetService("CoreGui")
+    local PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
+
+    pcall(function()
+        if CoreGuiSvc:FindFirstChild("KryvexAFK_Extra") then
+            CoreGuiSvc:FindFirstChild("KryvexAFK_Extra"):Destroy()
+        end
+        if PlayerGui and PlayerGui:FindFirstChild("KryvexAFK_Extra") then
+            PlayerGui:FindFirstChild("KryvexAFK_Extra"):Destroy()
+        end
+    end)
+
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "KryvexAFK_Extra"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.IgnoreGuiInset = true
+
+    local ok = pcall(function() ScreenGui.Parent = CoreGuiSvc end)
+    if not ok or not ScreenGui.Parent then
+        ScreenGui.Parent = PlayerGui
+    end
+
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainFrame"
+    MainFrame.Size = UDim2.new(0, 248, 0, 162)
+    MainFrame.Position = UDim2.new(1, -268, 0, 24)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(26, 8, 10)
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = ScreenGui
+    AntiAfk2Frame = MainFrame
+
+    local MainCorner = Instance.new("UICorner")
+    MainCorner.CornerRadius = UDim.new(0, 10)
+    MainCorner.Parent = MainFrame
+
+    local MainStroke = Instance.new("UIStroke")
+    MainStroke.Color = Color3.fromRGB(235, 38, 52)
+    MainStroke.Thickness = 1.8
+    MainStroke.Parent = MainFrame
+
+    local Header = Instance.new("Frame")
+    Header.Name = "Header"
+    Header.Size = UDim2.new(1, 0, 0, 34)
+    Header.BackgroundColor3 = Color3.fromRGB(145, 16, 26)
+    Header.BorderSizePixel = 0
+    Header.Parent = MainFrame
+
+    local HeaderCorner = Instance.new("UICorner")
+    HeaderCorner.CornerRadius = UDim.new(0, 10)
+    HeaderCorner.Parent = Header
+
+    local HeaderFix = Instance.new("Frame")
+    HeaderFix.Size = UDim2.new(1, 0, 0, 10)
+    HeaderFix.Position = UDim2.new(0, 0, 1, -10)
+    HeaderFix.BackgroundColor3 = Color3.fromRGB(145, 16, 26)
+    HeaderFix.BorderSizePixel = 0
+    HeaderFix.Parent = Header
+
+    local HeaderGradient = Instance.new("UIGradient")
+    HeaderGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 25, 38)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 12, 20))
+    })
+    HeaderGradient.Rotation = 0
+    HeaderGradient.Parent = Header
+    HeaderGradient:Clone().Parent = HeaderFix
+
+    local StatusDot = Instance.new("Frame")
+    StatusDot.Size = UDim2.new(0, 8, 0, 8)
+    StatusDot.Position = UDim2.new(0, 10, 0, 13)
+    StatusDot.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+    StatusDot.BorderSizePixel = 0
+    StatusDot.Parent = Header
+    local DotCorner = Instance.new("UICorner")
+    DotCorner.CornerRadius = UDim.new(1, 0)
+    DotCorner.Parent = StatusDot
+
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(1, -30, 1, 0)
+    Title.Position = UDim2.new(0, 24, 0, 0)
+    Title.BackgroundTransparency = 1
+    Title.Text = "KRYVEX // AFK"
+    Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Title.TextSize = 14
+    Title.Font = Enum.Font.GothamBold
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.Parent = Header
+
+    local TimeLabel = Instance.new("TextLabel")
+    TimeLabel.Name = "TimeLabel"
+    TimeLabel.Size = UDim2.new(1, -20, 0, 40)
+    TimeLabel.Position = UDim2.new(0, 10, 0, 44)
+    TimeLabel.BackgroundTransparency = 1
+    TimeLabel.Text = "00:00:00"
+    TimeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    TimeLabel.TextSize = 28
+    TimeLabel.Font = Enum.Font.GothamBold
+    TimeLabel.Parent = MainFrame
+
+    local InfoFrame = Instance.new("Frame")
+    InfoFrame.Size = UDim2.new(1, -20, 0, 20)
+    InfoFrame.Position = UDim2.new(0, 10, 0, 88)
+    InfoFrame.BackgroundTransparency = 1
+    InfoFrame.Parent = MainFrame
+
+    local FPSLabel = Instance.new("TextLabel")
+    FPSLabel.Name = "FPSLabel"
+    FPSLabel.Size = UDim2.new(0.5, 0, 1, 0)
+    FPSLabel.BackgroundTransparency = 1
+    FPSLabel.Text = "FPS: 0"
+    FPSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+    FPSLabel.TextSize = 13
+    FPSLabel.Font = Enum.Font.GothamSemibold
+    FPSLabel.TextXAlignment = Enum.TextXAlignment.Left
+    FPSLabel.Parent = InfoFrame
+
+    local MSLabel = Instance.new("TextLabel")
+    MSLabel.Name = "MSLabel"
+    MSLabel.Size = UDim2.new(0.5, 0, 1, 0)
+    MSLabel.Position = UDim2.new(0.5, 0, 0, 0)
+    MSLabel.BackgroundTransparency = 1
+    MSLabel.Text = "MS: 0"
+    MSLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+    MSLabel.TextSize = 13
+    MSLabel.Font = Enum.Font.GothamSemibold
+    MSLabel.TextXAlignment = Enum.TextXAlignment.Right
+    MSLabel.Parent = InfoFrame
+
+    local StatusLabel = Instance.new("TextLabel")
+    StatusLabel.Name = "StatusLabel"
+    StatusLabel.Size = UDim2.new(1, -20, 0, 20)
+    StatusLabel.Position = UDim2.new(0, 10, 0, 112)
+    StatusLabel.BackgroundTransparency = 1
+    StatusLabel.Text = "● ACTIVE"
+    StatusLabel.TextColor3 = Color3.fromRGB(50, 255, 50)
+    StatusLabel.TextSize = 12
+    StatusLabel.Font = Enum.Font.Gotham
+    StatusLabel.TextXAlignment = Enum.TextXAlignment.Center
+    StatusLabel.Parent = MainFrame
+
+    -- FPS counter
+    local FrameCount = 0
+    local LastTime = os.clock()
+    RunService.RenderStepped:Connect(function()
+        if not AntiAfk2Enabled then return end
+        FrameCount = FrameCount + 1
+        local now = os.clock()
+        if now - LastTime >= 1 then
+            AntiAfk2FPS = FrameCount
+            FrameCount = 0
+            LastTime = now
+        end
+    end)
+
+    -- Timer updater
+    task.spawn(function()
+        while AntiAfk2Enabled and AntiAfk2Frame do
+            local elapsed = math.floor(os.clock() - AntiAfk2StartTime)
+            local hours = math.floor(elapsed / 3600)
+            local minutes = math.floor((elapsed % 3600) / 60)
+            local seconds = elapsed % 60
+            if AntiAfk2Frame and AntiAfk2Frame:FindFirstChild("TimeLabel") then
+                AntiAfk2Frame.TimeLabel.Text = string.format("%02d:%02d:%02d", hours, minutes, seconds)
+            end
+            if AntiAfk2Frame and AntiAfk2Frame:FindFirstChild("FPSLabel") then
+                AntiAfk2Frame.FPSLabel.Text = "FPS: " .. AntiAfk2FPS
+            end
+            if AntiAfk2Frame and AntiAfk2Frame:FindFirstChild("MSLabel") then
+                AntiAfk2Frame.MSLabel.Text = "MS: " .. getPing()
+            end
+            task.wait(1)
+        end
+    end)
+end
+
+Extra:AddSwitch("⏰ Anti AFK (Enhanced Panel)", function(Value)
+    AntiAfk2Enabled = Value
+    if Value then
+        AntiAfk2StartTime = os.clock()
+        createAntiAfkPanel()
+        if AntiAfk2Thread then task.cancel(AntiAfk2Thread) end
+        AntiAfk2Thread = task.spawn(function()
+            while AntiAfk2Enabled do
+                task.wait(600)
+                if AntiAfk2Enabled then
+                    pcall(function()
+                        local vu = game:GetService("VirtualUser")
+                        if vu then
+                            vu:CaptureController()
+                            vu:ClickButton2(Vector2.new(0, 0))
+                        end
+                        local Camera = workspace.CurrentCamera
+                        if Camera then
+                            local Viewport = Camera.ViewportSize
+                            local X = Viewport.X / 2
+                            local Y = Viewport.Y / 2
+                            VirtualInputManager:SendMouseButtonEvent(X, Y, 0, true, game, 0)
+                            task.wait(0.1)
+                            VirtualInputManager:SendMouseButtonEvent(X, Y, 0, false, game, 0)
+                        end
+                    end)
+                end
+            end
+        end)
+    else
+        if AntiAfk2Thread then
+            task.cancel(AntiAfk2Thread)
+            AntiAfk2Thread = nil
+        end
+        if AntiAfk2Frame then
+            AntiAfk2Frame:Destroy()
+            AntiAfk2Frame = nil
+        end
+    end
+end)
+
+--==================================================
+-- SERVER INFO
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("📊 Server Info").TextSize = 21
+
+local serverInfoLabel = Extra:AddLabel("🌐 Server: Loading...")
+local playerCountLabel = Extra:AddLabel("👥 Players: 0")
+local gameIdLabel = Extra:AddLabel("🎮 Game ID: 0")
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            serverInfoLabel.Text = "🌐 Server: " .. game.JobId:sub(1, 8) .. "..."
+            playerCountLabel.Text = "👥 Players: " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers
+            gameIdLabel.Text = "🎮 Game ID: " .. tostring(game.PlaceId)
+        end)
+        task.wait(5)
+    end
+end)
+
+--==================================================
+-- SESSION TIME
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("⏱️ Session Time").TextSize = 21
+
+local sessionStart = os.time()
+local sessionLabel = Extra:AddLabel("🕐 Session: 00:00:00")
+
+task.spawn(function()
+    while true do
+        local elapsed = os.time() - sessionStart
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        sessionLabel.Text = string.format("🕐 Session: %02d:%02d:%02d", hours, minutes, seconds)
+        task.wait(1)
+    end
+end)
+
+--==================================================
+-- QUICK STATS
+--==================================================
+Extra:AddLabel("----------------------------")
+Extra:AddLabel("🎯 Quick Stats").TextSize = 21
+
+local totalEggsLabel = Extra:AddLabel("🥚 Total Eggs: --")
+local totalRebirthsLabel = Extra:AddLabel("♻️ Total Rebirths: --")
+local totalStrengthLabel = Extra:AddLabel("💪 Total Strength: --")
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            local lp = game:GetService("Players").LocalPlayer
+            local ls = lp:FindFirstChild("leaderstats")
+            if ls then
+                if ls:FindFirstChild("Rebirths") then
+                    totalRebirthsLabel.Text = "♻️ Total Rebirths: " .. formatNumber(ls.Rebirths.Value)
+                end
+                if ls:FindFirstChild("Strength") then
+                    totalStrengthLabel.Text = "💪 Total Strength: " .. formatNumber(ls.Strength.Value)
+                end
+            end
+            local backpack = lp:FindFirstChild("Backpack")
+            local eggCount = 0
+            if backpack then
+                for _, item in ipairs(backpack:GetChildren()) do
+                    if item:IsA("Tool") and string.find(string.lower(item.Name), "egg") then
+                        eggCount = eggCount + 1
+                    end
+                end
+            end
+            totalEggsLabel.Text = "🥚 Total Eggs: " .. eggCount
+        end)
+        task.wait(2)
+    end
+end)
+
+print("✅ Extra Tab loaded successfully!")
+
+--==================================================
 -- CREDITS TAB
 --==================================================
 local title = credits:AddLabel("✨ KRYVEX PAID")
