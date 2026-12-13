@@ -22,7 +22,7 @@ local SelectedThemeName = "Crimson"
 local IsRainbow = false
 local IsChristmas = false
 
-local MinimizedImageId = "rbxassetid://87864407653342"
+local MinimizedImageId = "rbxassetid://126446245757070"
 
 -- SUPPORTED GAMES LIST (Used by both Key System counter/check & Loader)
 local SupportedGamesList = {
