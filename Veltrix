@@ -1,0 +1,400 @@
+[0000.076] INIT      pyre 1.0.0 | backend ? | source 747786 bytes
+[0000.096] TAMPER    luraph fingerprint: unknown | markers: vm-dispatch-loop, byte-table-decoder, bit32-ops, buffer-vm, table-move-vm
+[0000.143] OBFUSCATOR unknown (shape) | markers: vm-dispatch-loop, numeric-opcode-array, bit32-ops, buffer-vm, table-move-vm, setmetatable-vm, long-string-blob, concat-decoder, char-decoder, xor-decoder, debug-probe
+[0000.143] MODE      universal env log | family unknown | 4 unwrap pass(es), 4 poke round(s), oracle off
+[0000.248] INIT      harvested 2040 static string literals
+[0000.423] DEBUG     debug.info(function<type>, s) -> [C]
+    ... (previous line repeated 1 more times)
+[0000.423] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.423] DEBUG     debug.info(function<writeu8>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<writeu8>, l) -> -1
+[0000.423] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.423] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.423] DEBUG     debug.info(function<byte>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<byte>, l) -> -1
+[0000.423] DEBUG     debug.info(function<clock>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<clock>, l) -> -1
+[0000.423] DEBUG     debug.info(function<len>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<len>, l) -> -1
+[0000.423] DEBUG     debug.info(function<create>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<create>, l) -> -1
+[0000.423] DEBUG     debug.info(function<tostring>, s) -> [C]
+[0000.423] DEBUG     debug.info(function<tostring>, l) -> -1
+[0000.423] GHOST     index string.dump -> nil (not a member on a real client)
+[0000.423] EXPLOIT   iscclosure(function<type>) -> true
+[0000.423] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.423] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.423] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.423] EXPLOIT   iscclosure(function<writeu8>) -> true
+[0000.423] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.423] EXPLOIT   iscclosure(function<byte>) -> true
+[0000.424] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.424] PCALL     caught: input:6: attempt to modify a readonly table
+[0000.456] EXPLOIT   getgenv() -> {AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}
+[0000.456] GLOBAL?   unknown global `make_writeable` -> nil (as on a real client)
+[0000.456] GLOBAL?   unknown global `make_readonly` -> nil (as on a real client)
+[0000.457] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.457] EXPLOIT   newcclosure(function: 0x0000055d0080) -> function<cclosure>
+[0000.457] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.457] EXPLOIT   newcclosure(function: 0x0000055d00c0) -> function<cclosure>
+[0000.458] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.458] EXPLOIT   newcclosure(function: 0x0000055d0100) -> function<cclosure>
+[0000.458] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.458] EXPLOIT   newcclosure(function: 0x0000055d0140) -> function<cclosure>
+[0000.459] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.459] EXPLOIT   newcclosure(function: 0x0000055d0180) -> function<cclosure>
+[0000.460] EXPLOIT   isreadonly({AdReward = table<AdReward>, Axes = table<Axes>, BrickColor = table<BrickColor>, CFrame = table<CFrame>, CatalogSearchParams = table<CatalogSearchParams>, CellId = table<CellId>, Color3 = table<Color3>, ColorSequence = table<ColorSequence>, ColorSequenceKeypoint = table<ColorSequenceKeypoint>, Content = table<Content>, DateTime = table<DateTime>, DebuggerManager = function<DebuggerManager>, ...+345}) -> false
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d01c0) -> function<cclosure>
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d0200) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d0240) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d0280) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d02c0) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d0300) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   isreadonly(table<debug>) -> true
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] EXPLOIT   newcclosure(function: 0x0000055d0340) -> function<cclosure>
+[0000.460] PCALL     caught: attempt to modify a readonly table
+[0000.460] PCALL     caught: setreadonly is not supported in this sandbox
+[0000.460] TASK      task.defer(function: 0x0000055d0380)
+[0000.460] TASK      task.spawn(function: 0x0000055d03c0)
+[0000.615] GET       game.PlaceId -> 4483381587
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.634] EXPLOIT   iscclosure(function<type>) -> true
+[0000.634] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.634] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.634] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.634] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.634] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.634] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.634] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.634] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.634] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.635] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.635] EXPLOIT   iscclosure(function<type>) -> true
+[0000.635] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.635] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.635] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.635] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.635] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.635] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.635] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.635] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.636] DEBUG     debug.info(function<type>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.636] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.636] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.636] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.636] EXPLOIT   iscclosure(function<type>) -> true
+[0000.636] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.636] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.636] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.636] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.636] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.637] DEBUG     ... further repeats of this message are suppressed
+[0000.637] DEBUG     debug.info(function<rawget>, s) -> [C]
+[0000.637] DEBUG     debug.info(function<rawget>, l) -> -1
+[0000.637] DEBUG     debug.info(function<readu8>, s) -> [C]
+[0000.637] DEBUG     debug.info(function<readu8>, l) -> -1
+[0000.637] DEBUG     debug.info(function<bxor>, s) -> [C]
+[0000.637] DEBUG     debug.info(function<bxor>, l) -> -1
+[0000.637] EXPLOIT   iscclosure(function<type>) -> true
+[0000.637] EXPLOIT   iscclosure(function<tostring>) -> true
+[0000.637] EXPLOIT   iscclosure(function<sub>) -> true
+[0000.637] EXPLOIT   iscclosure(function<rawget>) -> true
+[0000.637] EXPLOIT   iscclosure(function<readu8>) -> true
+[0000.637] EXPLOIT   iscclosure(function<bxor>) -> true
+[0000.637] DEBUG     ... further repeats of this message are suppressed
+    ... (previous line repeated 5 more times)
+[0000.637] EXPLOIT   ... further repeats of this message are suppressed
+    ... (previous line repeated 5 more times)
+[0001.727] SCHED     scheduler drained after 12000 frames (virtual 167888.000s)
