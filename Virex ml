@@ -1,11 +1,11 @@
 local library = loadstring(game:HttpGet("https://github.com/WozzyLaco/Kryvex-Public/raw/refs/heads/main/KryvexGui%20(3).txt", true))()
 local displayName = game.Players.LocalPlayer.DisplayName
 
-local window = library:AddWindow("Kryvex Public | Muscle Legends || HI - ".. displayName, {
+local window = library:AddWindow("Virex Public | Muscle Legends || HI - ".. displayName, {
 title_bar = {
-    Color3.fromRGB(150, 0, 0),
-    Color3.fromRGB(55, 0, 0),
-    Color3.fromRGB(12, 0, 0)
+    Color3.fromRGB(185, 18, 18),
+    Color3.fromRGB(85, 8, 8),
+    Color3.fromRGB(24, 3, 3)
 },
 title_bar_transparency = 0.05,
 background = {
@@ -14,7 +14,7 @@ background = {
     Color3.fromRGB(9, 9, 9)
 },
 background_transparency = 0.05,
-main_color = Color3.fromRGB(200, 0, 0),
+main_color = Color3.fromRGB(230, 25, 25),
 min_size = Vector2.new(505, 350),
 can_resize = true
 })
@@ -2109,7 +2109,7 @@ local teleport = window:AddTab("Teleport")
 local function tp(pos, name)
     local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
     char:WaitForChild("HumanoidRootPart").CFrame = CFrame.new(pos)
-    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Kryvex Hub", Text = name .. " ışınlanıldı", Duration = 2})
+    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Virex Hub", Text = name .. " ışınlanıldı", Duration = 2})
 end
 
 teleport:AddButton("🏠 Spawn", function() tp(Vector3.new(2, 8, 115), "Spawn") end)
@@ -2179,7 +2179,7 @@ Misc:AddButton("🚀 FPS Booster", function()
         if v:IsA("ParticleEmitter") or v:IsA("Trail") then v.Enabled = false
         elseif v:IsA("BlurEffect") or v:IsA("SunRaysEffect") then v.Enabled = false end
     end
-    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Kryvex Hub", Text = "FPS Boosted!", Duration = 3})
+    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Virex Hub", Text = "FPS Boosted!", Duration = 3})
 end)
 
 Misc:AddSwitch("🎰 Auto Fortune Wheel", function(Value)
@@ -2219,7 +2219,7 @@ Misc:AddSwitch("🌊 Walk On Water", function(Value)
                     if Result and Result.Instance and Result.Material == Enum.Material.Water then
                         if not _G.WaterWalkPart then
                             local Part = Instance.new("Part")
-                            Part.Name = "KryvexWaterWalk"
+                            Part.Name = "VirexWaterWalk"
                             Part.Size = Vector3.new(8, 1, 8)
                             Part.Transparency = 1
                             Part.Anchored = true
@@ -2261,12 +2261,12 @@ end)
 
 Misc:AddButton("🔒 Disable Trade", function()
     _G.TradeEnabled = false
-    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Kryvex Hub", Text = "Trade Disabled", Duration = 2})
+    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Virex Hub", Text = "Trade Disabled", Duration = 2})
 end)
 
 Misc:AddButton("🔓 Enable Trade", function()
     _G.TradeEnabled = true
-    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Kryvex Hub", Text = "Trade Enabled", Duration = 2})
+    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Virex Hub", Text = "Trade Enabled", Duration = 2})
 end)
 
 _G.NoClip = false
@@ -2312,11 +2312,11 @@ end)
 
 local credits = window:AddTab("Credits")
 
-local title = credits:AddLabel("✨ Kryvex Hub V2")
+local title = credits:AddLabel("✨ Virex Hub V2")
 title.TextColor3 = Color3.fromRGB(255, 215, 0)
 
 local dev = credits:AddLabel("👤 Developer: WozzyLaco🏴")
-dev.TextColor3 = Color3.fromRGB(255, 50, 50)
+dev.TextColor3 = Color3.fromRGB(255, 75, 75)
 
 credits:AddLabel("--------------------------")
 
@@ -2328,7 +2328,7 @@ support.TextColor3 = Color3.fromRGB(255, 105, 180)
 
 credits:AddLabel("--------------------------")
 
-local useMsg = credits:AddLabel("🙏 Thank you for using Kryvex Hub!")
+local useMsg = credits:AddLabel("🙏 Thank you for using Virex Hub!")
 useMsg.TextColor3 = Color3.fromRGB(255, 255, 255)
 
 credits:AddLabel("👇 My Discord Server Link Here")
@@ -2339,7 +2339,7 @@ end)
 
 credits:AddLabel(" ")
 
-local bigTitle = credits:AddLabel("🚀 KRYVEX PUBLIC V3 🚀")
+local bigTitle = credits:AddLabel("🚀 VIREX PUBLIC V3 🚀")
 pcall(function()
     bigTitle.TextSize = 25
     bigTitle.Font = Enum.Font.GothamBold
