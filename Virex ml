@@ -1,7 +1,7 @@
 local library = loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/VirexGui%20(3).txt", true))()
 local displayName = game.Players.LocalPlayer.DisplayName
 
-local window = library:AddWindow("Virex Public | Muscle Legends || HI - ".. displayName, {
+local window = library:AddWindow("Virex Public || By WozzyLaco || HI - ".. displayName, {
 title_bar = {
     Color3.fromRGB(185, 18, 18),
     Color3.fromRGB(85, 8, 8),
