@@ -18,7 +18,7 @@ _G.player = player
 local displayName = player.DisplayName
 _G.displayName = displayName
 
-local window = library:AddWindow("Pulse Hub Public | Muscle Legends || Hello - " .. displayName, {
+local window = library:AddWindow("Kryvex Hub Public | Muscle Legends || Hello - " .. displayName, {
     title_bar = {
         Color3.fromRGB(50, 110, 210),
         Color3.fromRGB(30, 70, 150),
@@ -4172,4 +4172,4 @@ end)
 
 local informations = window:AddTab("Info")
 informations:AddLabel("").TextSize = 50
-informations:AddLabel("HALIS İS KING").TextSize = 30
+informations:AddLabel("By WozzyLaco and Ahmad").TextSize = 30
