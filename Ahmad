@@ -19,18 +19,82 @@ local window = library:AddWindow("Kryvex Hub | Muscle Legends || YO - ".. player
     can_resize = true 
 })
 
-local mainTab = window:AddTab("Main")
+local AutoFarm = window:AddTab("Farm")
+AutoFarm:AddLabel("Tools Farm")
 
-mainTab:AddLabel("Control Panel")
+local repsPerTick = 1
 
-mainTab:AddSwitch("Auto Lift", false, function(state)
-    print("Auto Lift:", state)
+AutoFarm:AddTextBox("🚀 Thread Speed", function(value)
+    local num = tonumber(value)
+    if num and num > 0 then 
+        repsPerTick = math.floor(num)
+    else
+        repsPerTick = 1
+    end
+end, {placeholder = "Enter Amount (Default: 1)"})
+
+_G.repToggle = false
+AutoFarm:AddSwitch("💪 Auto Farm (Equip Any tool)", function(state)
+    _G.repToggle = state
+    task.spawn(function()
+        while _G.repToggle do
+            local event = game:GetService("Players").LocalPlayer:FindFirstChild("muscleEvent")
+            if event then
+                for i = 1, repsPerTick do
+                    if not _G.repToggle then break end
+                    event:FireServer("rep")
+                end
+            end
+            task.wait(0.01)
+        end
+    end)
 end)
 
-mainTab:AddTextBox("Target Value", "Type here...", false, function(text)
-    print("Entered text:", text)
+local function manageTool(toolName)
+    task.spawn(function()
+        while _G[toolName.."On"] do
+            local player = game.Players.LocalPlayer
+            local character = player.Character
+            if character then
+                local tool = player.Backpack:FindFirstChild(toolName) or character:FindFirstChild(toolName)
+                
+                if tool then
+                    if tool.Parent ~= character then
+                        tool.Parent = character
+                    end
+                    
+                    local event = player:FindFirstChild("muscleEvent")
+                    if event then
+                        for i = 1, repsPerTick do
+                            if not _G[toolName.."On"] then break end
+                            event:FireServer("rep")
+                        end
+                    else
+                        tool:Activate()
+                    end
+                end
+            end
+            task.wait(0.01)
+        end
+    end)
+end
+
+AutoFarm:AddSwitch("🏋️ Weight", function(bool)
+    _G.WeightOn = bool
+    if bool then manageTool("Weight") end
 end)
 
-mainTab:AddDropdown("Option", {"Option 1", "Option 2", "Option 3"}, function(selected)
-    print("Selected:", selected)
+AutoFarm:AddSwitch("💪 Pushups", function(bool)
+    _G.PushupsOn = bool
+    if bool then manageTool("Pushups") end
+end)
+
+AutoFarm:AddSwitch("🤸 Handstands", function(bool)
+    _G.HandstandsOn = bool
+    if bool then manageTool("Handstands") end
+end)
+
+AutoFarm:AddSwitch("🧘 Situps", function(bool)
+    _G.SitupsOn = bool
+    if bool then manageTool("Situps") end
 end)
