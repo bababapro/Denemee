@@ -1,7 +1,7 @@
 local library = loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/VirexGui%20(3).txt", true))()
 local displayName = game.Players.LocalPlayer.DisplayName
 
-local window = library:AddWindow("VIREX HUB | VERSION 4.2 | HI - ".. displayName, {
+local window = library:AddWindow("Virex Hub | Version 4.2 | HI - ".. displayName, {
 title_bar = {
     Color3.fromRGB(0, 180, 55),
     Color3.fromRGB(0, 95, 30),
