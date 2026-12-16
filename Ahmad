@@ -1,0 +1,36 @@
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
+local playerName = game:GetService("Players").LocalPlayer.DisplayName
+
+local window = library:AddWindow("Kryvex Hub | Muscle Legends || YO - ".. playerName, {
+    title_bar = {
+        Color3.fromRGB(15, 55, 130), 
+        Color3.fromRGB(8, 25, 65),  
+        Color3.fromRGB(3, 10, 28)    
+    }, 
+    title_bar_transparency = 0.1, 
+    background = {
+        Color3.fromRGB(4, 8, 18), 
+        Color3.fromRGB(7, 14, 30), 
+        Color3.fromRGB(11, 21, 44)
+    }, 
+    background_transparency = 0.1, 
+    main_color = Color3.fromRGB(20, 75, 175), 
+    min_size = Vector2.new(520, 330), 
+    can_resize = true 
+})
+
+local mainTab = window:AddTab("Main")
+
+mainTab:AddLabel("Control Panel")
+
+mainTab:AddSwitch("Auto Lift", false, function(state)
+    print("Auto Lift:", state)
+end)
+
+mainTab:AddTextBox("Target Value", "Type here...", false, function(text)
+    print("Entered text:", text)
+end)
+
+mainTab:AddDropdown("Option", {"Option 1", "Option 2", "Option 3"}, function(selected)
+    print("Selected:", selected)
+end)
