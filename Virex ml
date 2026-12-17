@@ -2226,34 +2226,25 @@ end)
 
 local credits = window:AddTab("Credits")
 
-local title = credits:AddLabel("✨ Virex Hub V2")
-title.TextColor3 = Color3.fromRGB(255, 215, 0)
+local devLabel = credits:AddLabel("DEVELOPER = WozzyLaco")
+devLabel.TextColor3 = Color3.fromRGB(255, 60, 60)
 
-local dev = credits:AddLabel("👤 Developer: WozzyLaco🏴")
-dev.TextColor3 = Color3.fromRGB(255, 75, 75)
-
-credits:AddLabel("--------------------------")
-
-local thanks = credits:AddLabel("🤝 Special Thanks to: Halis & RuLing")
-thanks.TextColor3 = Color3.fromRGB(0, 255, 255)
-
-local support = credits:AddLabel("❤️ Thanks for the support!")
-support.TextColor3 = Color3.fromRGB(255, 105, 180)
-
-credits:AddLabel("--------------------------")
-
-local useMsg = credits:AddLabel("🙏 Thank you for using Virex Hub!")
-useMsg.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-credits:AddLabel("👇 My Discord Server Link Here")
+credits:AddLabel("Thank you for using Virex Hub")
 
 credits:AddButton("Discord Link", function()
-    setclipboard("https://discord.gg/DbAU5Z6HPd")
+    setclipboard("https://discord.gg/Rh3nJEFHd")
+    StarterGui:SetCore("SendNotification", {Title = "Discord", Text = "Link copied!", Duration = 3})
 end)
 
-credits:AddLabel(" ")
+credits:AddLabel("You can write your requests on Discord")
 
-local bigTitle = credits:AddLabel("🚀 VIREX PUBLIC V3 🚀")
+local thanksRed = credits:AddLabel("Thanks for the help")
+thanksRed.TextColor3 = Color3.fromRGB(255, 50, 50)
+
+local helpers = credits:AddLabel("= RuLing Halis and Henne")
+helpers.TextColor3 = Color3.fromRGB(255, 50, 50)
+
+local bigTitle = credits:AddLabel("🚀 VIREX HUB V5 🚀")
 pcall(function()
     bigTitle.TextSize = 25
     bigTitle.Font = Enum.Font.GothamBold
@@ -2268,4 +2259,4 @@ task.spawn(function()
     end
 end)
 
-credits:AddLabel("==================================")
+
