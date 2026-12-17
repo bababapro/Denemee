@@ -1,53 +1,117 @@
-local library = loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/VirexGui%20(3).txt", true))()
-local displayName = game.Players.LocalPlayer.DisplayName
+local library
+local success, err = pcall(function()
+    library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
+end)
 
-local window = library:AddWindow("Virex Public || By WozzyLaco || HI - ".. displayName, {
-title_bar = {
-    Color3.fromRGB(185, 18, 18),
-    Color3.fromRGB(85, 8, 8),
-    Color3.fromRGB(24, 3, 3)
-},
-title_bar_transparency = 0.05,
-background = {
-    Color3.fromRGB(0, 0, 0),
-    Color3.fromRGB(4, 4, 4),
-    Color3.fromRGB(9, 9, 9)
-},
-background_transparency = 0.05,
-main_color = Color3.fromRGB(230, 25, 25),
-min_size = Vector2.new(505, 350),
-can_resize = true
+if not success or not library then
+    success, err = pcall(function()
+        library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
+    end)
+end
+
+if not success or not library then
+    warn("GUI yüklenemedi:", err)
+    return
+end
+
+local LocalPlayer = game.Players.LocalPlayer
+local displayName = LocalPlayer.DisplayName
+
+local window = library:AddWindow("Virex Public | Muscle Legends || HI - ".. displayName, {
+    title_bar = {
+        Color3.fromRGB(185, 18, 18),
+        Color3.fromRGB(120, 10, 10),
+        Color3.fromRGB(60, 5, 5)
+    },
+    title_bar_transparency = 0.05,
+    background = {
+        Color3.fromRGB(20, 5, 5),
+        Color3.fromRGB(30, 8, 8),
+        Color3.fromRGB(40, 12, 12)
+    },
+    background_transparency = 0.05,
+    main_color = Color3.fromRGB(230, 40, 40),
+    min_size = Vector2.new(505, 350),
+    can_resize = true
 })
-
-
-
-
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local replicatedStorage = ReplicatedStorage 
 local RunService = game:GetService("RunService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
-local LocalPlayer = Players.LocalPlayer
-local VIM = VirtualInputManager
-local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 
+local function safeParent(obj, parent)
+    if obj and parent and obj.Parent ~= parent then
+        pcall(function() obj.Parent = parent end)
+    end
+end
 
+local function formatNumber(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
+    return string.format("%.0f", num)
+end
 
+-- ==================== HOME ====================
+local Home = window:AddTab("Home")
 
-local AutoFarm = window:AddTab("Farm")
-AutoFarm:AddLabel("Tools Farm")
+local function getGreeting()
+    local hour = tonumber(os.date("%H"))
+    if hour < 12 then return "Good Morning"
+    elseif hour < 18 then return "Good Afternoon"
+    else return "Good Night" end
+end
+
+local function getExecutor()
+    if identifyexecutor then return identifyexecutor()
+    elseif syn then return "Synapse"
+    elseif KRNL_LOADED then return "KRNL"
+    elseif fluxus then return "Fluxus"
+    else return "Unknown" end
+end
+
+local startTime = tick()
+
+local greetingLabel = Home:AddLabel(getGreeting() .. ", " .. displayName)
+greetingLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+
+Home:AddLabel("👤 Display Name: " .. displayName)
+Home:AddLabel("🆔 Username: " .. LocalPlayer.Name)
+Home:AddLabel("🕐 Current Time: " .. os.date("%H:%M:%S"))
+Home:AddLabel("💻 Executor: " .. getExecutor())
+Home:AddLabel("📦 Version: 4.2")
+
+local playtimeLabel = Home:AddLabel("⏱ Session Time: 00:00:00")
+playtimeLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+
+task.spawn(function()
+    while task.wait(1) do
+        local elapsed = math.floor(tick() - startTime)
+        local h = math.floor(elapsed / 3600)
+        local m = math.floor((elapsed % 3600) / 60)
+        local s = elapsed % 60
+        playtimeLabel.Text = string.format("⏱ Session Time: %02d:%02d:%02d", h, m, s)
+    end
+end)
+
+-- ==================== MAIN ====================
+local Main = window:AddTab("Main")
+Main:AddLabel("Tools Farm")
 
 local repsPerTick = 1
-AutoFarm:AddTextBox("🚀 Thread Speed", function(value)
+Main:AddTextBox("🚀 Thread Speed", function(value)
     local num = tonumber(value)
-    if num and num > 0 then repsPerTick = math.floor(num) else repsPerTick = 1 end
+    repsPerTick = (num and num > 0) and math.floor(num) or 1
 end, {placeholder = "Enter Amount (Default: 1)"})
 
 _G.repToggle = false
-AutoFarm:AddSwitch("💪 Auto Farm (Equip Any tool)", function(state)
+Main:AddSwitch("💪 Auto Farm (Equip Any tool)", function(state)
     _G.repToggle = state
     task.spawn(function()
         while _G.repToggle do
@@ -55,7 +119,7 @@ AutoFarm:AddSwitch("💪 Auto Farm (Equip Any tool)", function(state)
             if event then
                 for i = 1, repsPerTick do
                     if not _G.repToggle then break end
-                    event:FireServer("rep")
+                    pcall(function() event:FireServer("rep") end)
                 end
             end
             task.wait(0.01)
@@ -67,18 +131,18 @@ local function manageTool(toolName)
     task.spawn(function()
         while _G[toolName.."On"] do
             local character = LocalPlayer.Character
-            if character then
+            if character and character.Parent then
                 local tool = LocalPlayer.Backpack:FindFirstChild(toolName) or character:FindFirstChild(toolName)
                 if tool then
-                    if tool.Parent ~= character then tool.Parent = character end
+                    safeParent(tool, character)
                     local event = LocalPlayer:FindFirstChild("muscleEvent")
                     if event then
                         for i = 1, repsPerTick do
                             if not _G[toolName.."On"] then break end
-                            event:FireServer("rep")
+                            pcall(function() event:FireServer("rep") end)
                         end
                     else
-                        tool:Activate()
+                        pcall(function() tool:Activate() end)
                     end
                 end
             end
@@ -87,32 +151,32 @@ local function manageTool(toolName)
     end)
 end
 
-AutoFarm:AddSwitch("🏋️ Weight", function(bool) _G.WeightOn = bool; if bool then manageTool("Weight") end end)
-AutoFarm:AddSwitch("💪 Pushups", function(bool) _G.PushupsOn = bool; if bool then manageTool("Pushups") end end)
-AutoFarm:AddSwitch("🤸 Handstands", function(bool) _G.HandstandsOn = bool; if bool then manageTool("Handstands") end end)
-AutoFarm:AddSwitch("🧘 Situps", function(bool) _G.SitupsOn = bool; if bool then manageTool("Situps") end end)
+Main:AddSwitch("🏋️ Weight", function(bool) _G.WeightOn = bool if bool then manageTool("Weight") end end)
+Main:AddSwitch("💪 Pushups", function(bool) _G.PushupsOn = bool if bool then manageTool("Pushups") end end)
+Main:AddSwitch("🤸 Handstands", function(bool) _G.HandstandsOn = bool if bool then manageTool("Handstands") end end)
+Main:AddSwitch("🧘 Situps", function(bool) _G.SitupsOn = bool if bool then manageTool("Situps") end end)
 
-AutoFarm:AddLabel("----------------------------")
-AutoFarm:AddLabel("⚡ OP Tools")
+Main:AddLabel("----------------------------")
+Main:AddLabel("⚡ OP Tools")
 
 local function manageToolCombo(toolName)
     task.spawn(function()
         while _G[toolName.."On"] do
             local character = LocalPlayer.Character
             local hum = character and character:FindFirstChildOfClass("Humanoid")
-            if character and hum then
+            if character and character.Parent and hum then
                 local punch = LocalPlayer.Backpack:FindFirstChild("Punch") or character:FindFirstChild("Punch")
                 local tool = LocalPlayer.Backpack:FindFirstChild(toolName) or character:FindFirstChild(toolName)
                 if punch then
-                    if punch.Parent ~= character then hum:EquipTool(punch) end
+                    safeParent(punch, character)
                     if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0 end
-                    punch:Activate()
+                    pcall(function() punch:Activate() end)
                 end
                 if tool then
-                    if tool.Parent ~= character then hum:EquipTool(tool) end
+                    safeParent(tool, character)
                     local event = LocalPlayer:FindFirstChild("muscleEvent")
-                    if event then event:FireServer("rep") end
-                    tool:Activate()
+                    if event then pcall(function() event:FireServer("rep") end) end
+                    pcall(function() tool:Activate() end)
                 end
             end
             task.wait(0.01)
@@ -120,15 +184,14 @@ local function manageToolCombo(toolName)
     end)
 end
 
-AutoFarm:AddSwitch("🏋️ Weight + 🥊 Punch", function(bool) _G.WeightOn = bool; if bool then manageToolCombo("Weight") end end)
-AutoFarm:AddSwitch("💪 Pushups + 🥊 Punch", function(bool) _G.PushupsOn = bool; if bool then manageToolCombo("Pushups") end end)
-AutoFarm:AddSwitch("🤸 Handstand + 🥊 Punch", function(bool) _G.HandstandOn = bool; if bool then manageToolCombo("Handstand") end end)
-AutoFarm:AddSwitch("🧘 Situps + 🥊 Punch", function(bool) _G.SitupsOn = bool; if bool then manageToolCombo("Situps") end end)
+Main:AddSwitch("🏋️ Weight + 🥊 Punch", function(bool) _G.WeightOn = bool if bool then manageToolCombo("Weight") end end)
+Main:AddSwitch("💪 Pushups + 🥊 Punch", function(bool) _G.PushupsOn = bool if bool then manageToolCombo("Pushups") end end)
+Main:AddSwitch("🤸 Handstand + 🥊 Punch", function(bool) _G.HandstandOn = bool if bool then manageToolCombo("Handstand") end end)
+Main:AddSwitch("🧘 Situps + 🥊 Punch", function(bool) _G.SitupsOn = bool if bool then manageToolCombo("Situps") end end)
 
-AutoFarm:AddLabel("----------------------------")
-AutoFarm:AddLabel("💨 Treadmill Farm")
+Main:AddLabel("----------------------------")
+Main:AddLabel("💨 Treadmill Farm")
 
-local Player = LocalPlayer
 local Locations = {
     {name = "🏭 Industrial Treadmill +20 xp", pos = Vector3.new(-4989.90, 81.62, 5414.85)},
     {name = "🌿 Jungle Treadmill +8 xp", pos = Vector3.new(-8131.86, 25.77, 2818.17)},
@@ -142,22 +205,26 @@ local posLockConnection = nil
 local function lockAndSimulate(targetCFrame)
     if posLockConnection then posLockConnection:Disconnect() end
     posLockConnection = RunService.Heartbeat:Connect(function()
-        if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
-            Player.Character.HumanoidRootPart.CFrame = targetCFrame
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and hrp.Parent then
+            hrp.CFrame = targetCFrame
             VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.W, false, game)
         end
     end)
 end
 
 local function stopAll()
-    if posLockConnection then posLockConnection:Disconnect(); posLockConnection = nil end
+    if posLockConnection then
+        posLockConnection:Disconnect()
+        posLockConnection = nil
+    end
     VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.W, false, game)
 end
 
 for _, loc in ipairs(Locations) do
-    AutoFarm:AddSwitch(loc.name, function(bool)
+    Main:AddSwitch(loc.name, function(bool)
         if bool then
-            local hrp = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+            local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
             if hrp then
                 hrp.CFrame = CFrame.new(loc.pos + Vector3.new(0, 3, 0))
                 task.wait(0.3)
@@ -169,92 +236,49 @@ for _, loc in ipairs(Locations) do
     end)
 end
 
-AutoFarm:AddLabel("----------------------------")
-AutoFarm:AddLabel("💢 Brawl")
+Main:AddLabel("----------------------------")
+Main:AddLabel("💢 Brawl")
 
-local autoBrawl = false
-local godModeToggleFarm = false
-local autoWinBrawl = false
-local parts = {}
-
-local function manageParts(state)
-    if state and #parts == 0 then
-        local partSize = 2048
-        local totalDistance = 50000
-        local startPosition = Vector3.new(-2, -9.5, -2)
-        local numberOfParts = math.ceil(totalDistance / partSize)
-        for x = 0, numberOfParts - 1 do
-            for z = 0, numberOfParts - 1 do
-                local positions = {
-                    startPosition + Vector3.new(x * partSize, 0, z * partSize),
-                    startPosition + Vector3.new(-x * partSize, 0, z * partSize),
-                    startPosition + Vector3.new(-x * partSize, 0, -z * partSize),
-                    startPosition + Vector3.new(x * partSize, 0, -z * partSize)
-                }
-                for _, pos in ipairs(positions) do
-                    local p = Instance.new("Part")
-                    p.Size = Vector3.new(partSize, 1, partSize)
-                    p.Position = pos
-                    p.Anchored = true
-                    p.Transparency = 1
-                    p.CanCollide = true
-                    p.Parent = workspace
-                    table.insert(parts, p)
-                end
-            end
-        end
-    elseif not state then
-        for _, p in ipairs(parts) do p.CanCollide = false end
-    else
-        for _, p in ipairs(parts) do p.CanCollide = true end
-    end
-end
-
-AutoFarm:AddLabel("----------------------------")
-AutoFarm:AddLabel("👊 Auto Brawl")
-
-AutoFarm:AddSwitch("🏆 Auto Join Brawl", function(state)
-    autoBrawl = state
+Main:AddSwitch("🏆 Auto Join Brawl", function(state)
+    _G.autoBrawl = state
     task.spawn(function()
-        while autoBrawl do
-            ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl")
+        while _G.autoBrawl do
+            pcall(function() ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl") end)
             task.wait(5)
         end
     end)
 end)
 
-AutoFarm:AddSwitch("🛡️ God Mode", function(state)
-    godModeToggleFarm = state
-    manageParts(state)
+Main:AddSwitch("🛡️ God Mode", function(state)
+    _G.godModeToggleFarm = state
     if state then
         task.spawn(function()
-            while godModeToggleFarm do
-                ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl")
-                task.wait(0)
+            while _G.godModeToggleFarm do
+                pcall(function() ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl") end)
+                task.wait()
             end
         end)
     end
 end)
 
-AutoFarm:AddSwitch("⚔️ Auto Win Brawl", function(state)
-    autoWinBrawl = state
+Main:AddSwitch("⚔️ Auto Win Brawl", function(state)
+    _G.autoWinBrawl = state
     if state then
         task.spawn(function()
-            while autoWinBrawl do
-                local lp = LocalPlayer
-                local char = lp.Character
-                if char then
-                    local punch = lp.Backpack:FindFirstChild("Punch") or char:FindFirstChild("Punch")
+            while _G.autoWinBrawl do
+                local char = LocalPlayer.Character
+                if char and char.Parent then
+                    local punch = LocalPlayer.Backpack:FindFirstChild("Punch") or char:FindFirstChild("Punch")
                     if punch then
-                        punch.Parent = char
+                        safeParent(punch, char)
                         if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0 end
-                        punch:Activate()
+                        pcall(function() punch:Activate() end)
                     end
                     local rHand = char:FindFirstChild("RightHand")
                     local lHand = char:FindFirstChild("LeftHand")
                     if rHand and lHand then
                         for _, target in ipairs(Players:GetPlayers()) do
-                            if target ~= lp and target.Character then
+                            if target ~= LocalPlayer and target.Character then
                                 local root = target.Character:FindFirstChild("HumanoidRootPart")
                                 if root then
                                     pcall(function()
@@ -274,8 +298,8 @@ AutoFarm:AddSwitch("⚔️ Auto Win Brawl", function(state)
     end
 end)
 
-AutoFarm:AddLabel("----------------------------")
-AutoFarm:AddLabel("🏋️ GYM FARM")
+Main:AddLabel("----------------------------")
+Main:AddLabel("🏋️ GYM FARM")
 
 local function pressEKey()
     VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
@@ -292,14 +316,14 @@ local function createGymFarm(folder, toggleName, cframeValue, eventName)
                 while active do
                     local character = LocalPlayer.Character
                     local root = character and character:FindFirstChild("HumanoidRootPart")
-                    if root then
+                    if root and root.Parent then
                         if (root.Position - cframeValue.Position).Magnitude > 5 then
                             root.CFrame = cframeValue
                             task.wait(0.3)
                             pressEKey()
                         end
                         local event = LocalPlayer:FindFirstChild("muscleEvent")
-                        if event then event:FireServer(eventName) end
+                        if event then pcall(function() event:FireServer(eventName) end) end
                     end
                     task.wait(0.05)
                 end
@@ -308,40 +332,39 @@ local function createGymFarm(folder, toggleName, cframeValue, eventName)
     end)
 end
 
-local IndustrialFolder = AutoFarm:AddFolder("⚙️ Industrial Gym")
+local IndustrialFolder = Main:AddFolder("⚙️ Industrial Gym")
 createGymFarm(IndustrialFolder, "⚙️ Auto Industrial Bar Lift", CFrame.new(-5492.24, 81.82, 4644.04), "rep")
 createGymFarm(IndustrialFolder, "🏋️ Auto Industrial Bench", CFrame.new(-5014.39, 111.46, 4462.90), "rep")
 createGymFarm(IndustrialFolder, "🦵 Auto Industrial Squat", CFrame.new(-5216.36, 90.17, 5420.08), "rep")
 createGymFarm(IndustrialFolder, "💢 Auto Industrial Boulder", CFrame.new(-5452.94, 84.47, 5232.03), "rep")
 
-local JungleFolder = AutoFarm:AddFolder("🌴 Jungle Gym")
+local JungleFolder = Main:AddFolder("🌴 Jungle Gym")
 createGymFarm(JungleFolder, "🏋️ Auto Jungle Lift", CFrame.new(-8652.85, 45.22, 2088.99), "rep")
 createGymFarm(JungleFolder, "💪 Auto Jungle Bench Press", CFrame.new(-8173.23, 83.82, 1907.40), "rep")
 createGymFarm(JungleFolder, "🦵 Auto Jungle Squat", CFrame.new(-8377.55, 48.71, 2864.90), "rep")
 createGymFarm(JungleFolder, "🗿 Auto Jungle Boulder", CFrame.new(-8614.81, 51.90, 2677.37), "rep")
 
-local MuscleKingFolder = AutoFarm:AddFolder("👑 Muscle King")
+local MuscleKingFolder = Main:AddFolder("👑 Muscle King")
 createGymFarm(MuscleKingFolder, "🏋️ Auto Muscle King Lift", CFrame.new(-8774.03, 52.15, -5664.10), "rep")
 createGymFarm(MuscleKingFolder, "💪 Auto Muscle King Bench Press", CFrame.new(-8589.43, 58.00, -6044.57), "rep")
 createGymFarm(MuscleKingFolder, "🦵 Auto Muscle King Squat", CFrame.new(-8759.62, 46.50, -6041.16), "rep")
 createGymFarm(MuscleKingFolder, "🗿 Auto Muscle King Boulder", CFrame.new(-8942.97, 60.71, -5692.74), "rep")
 
-local LegendsFolder = AutoFarm:AddFolder("🌟 Legends Gym")
+local LegendsFolder = Main:AddFolder("🌟 Legends Gym")
 createGymFarm(LegendsFolder, "🏋️ Auto Legends Lift", CFrame.new(4532.02, 1025.80, -4002.15), "rep")
 createGymFarm(LegendsFolder, "💪 Auto Legends Bench Press", CFrame.new(4109.20, 1035.67, -3802.88), "rep")
 createGymFarm(LegendsFolder, "🦵 Auto Legends Squat", CFrame.new(4438.74, 1021.38, -4058.46), "rep")
 createGymFarm(LegendsFolder, "🗿 Auto Legends Boulder", CFrame.new(4188.75, 1019.85, -3905.19), "rep")
 
-local MythicalFolder = AutoFarm:AddFolder("🔮 Mythical Gym")
+local MythicalFolder = Main:AddFolder("🔮 Mythical Gym")
 createGymFarm(MythicalFolder, "🏋️ Auto Mythical Lift", CFrame.new(2486.75, 31.91, 847.89), "rep")
 createGymFarm(MythicalFolder, "💪 Auto Mythical Bench Press", CFrame.new(2370.74, 57.09, 1243.37), "rep")
 createGymFarm(MythicalFolder, "🗿 Auto Mythical Boulder", CFrame.new(2667.31, 58.88, 1202.46), "rep")
 
-local FrostFolder = AutoFarm:AddFolder("❄️ Frost Gym")
+local FrostFolder = Main:AddFolder("❄️ Frost Gym")
 createGymFarm(FrostFolder, "🏋️ Auto Frost Lift", CFrame.new(-2917.62, 42.60, -211.29), "rep")
 createGymFarm(FrostFolder, "💪 Auto Frost Bench Press", CFrame.new(-3022.97, 41.31, -197.51), "rep")
 createGymFarm(FrostFolder, "🦵 Auto Frost Squat", CFrame.new(-2720.66, 27.85, -590.72), "rep")
-
 
 
 
