@@ -5,7 +5,7 @@ end
 getgenv().VirexLoaded = true
 
 local success, library = pcall(function()
-    return loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/VirexGui%20(3).txt", true))()
+    return loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
 end)
 
 if not success or not library then
