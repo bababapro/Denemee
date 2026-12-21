@@ -38,7 +38,7 @@ end
 
 print("✅ Whitelist onaylandı!")
 
-local library = loadstring(game:HttpGet("https://github.com/bababapro/Denemee/raw/refs/heads/main/KryvexGui%20(3).txt", true))()
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
 
 local window = library:AddWindow("Kryvex Paid | By WozzyLaco | Good Day", {
     title_bar = {
