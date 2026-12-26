@@ -1,0 +1,4168 @@
+--[[
+	Azan ML hub (Delta executor)
+
+	KEYBINDS (change them here):
+	  TOGGLE_KEY    = show / hide the hub      (default RightShift)
+	  FLY_KEY       = turn Fly on / off        (default F)
+	  NOCLIP_KEY    = turn Noclip on / off     (default N)
+	  SHIFTLOCK_KEY = turn Shift Lock on / off (default K)
+	  Example: local TOGGLE_KEY = Enum.KeyCode.RightControl
+
+	UNIVERSAL TAB (works in any game):
+	  Infinite Yield / Nameless Admin = load those admin scripts
+	  Noclip, Shift Lock, Infinite Zoom, Click TP (gives you a "Click TP" tool)
+	  Fullbright, Player ESP, Field of view
+	  Emotes (pick one, press Play; walking stops it)
+	  Players = teleport to a player, spectate a player
+	  Reset Character, Sit
+
+	ANTI AFK is ON by default now (Extra tab). Turn it off there if you want.
+
+	FLOATING BUTTONS:
+	  Every toggle in the hub has a small "Pin" button on its right side. Press it and that
+	  toggle also gets its own button on your screen, so you don't have to open the hub.
+	  Drag a floating button to move it (the spot is saved). Press "Unpin" to remove it.
+	  Settings > "Floating buttons..." = the full list, "Pin all", "Clear all", and a master
+	  switch that hides / shows every floating button at once.
+	  (In the Elerium UI there are no Pin buttons, use Settings > "Floating buttons..." there.)
+
+	SETTINGS TAB (inside the hub):
+	  Anti-Lag  = lowers graphics to boost FPS (turn OFF to put everything back)
+	  Hub color = pick a cosmic color, or press "Reset to default color"
+	  Rejoin    = join this same server again
+	  Server Hop = join a different random server
+	  Join Small Server = join a server with very few players
+	  UI button = switch the whole hub between the normal UI and the Elerium UI
+	  Unload Hub = removes the hub completely
+
+	SAVE FILE: AzanMLHub.json (in your executor's workspace folder) keeps your hub color
+	and your floating buttons. Delete that file to reset everything.
+]]
+
+local USE_KEY_SYSTEM = true   -- true = ask for a key, false = skip the key box
+
+-- Any ONE of these opens the hub. Keys are not case sensitive.
+local KEYS = { "422820", "Balvin", "Azan", "God loves you" }
+
+local DISCORD_LINK = "https://discord.gg/Qv4U6kHMwQ"
+
+local TOGGLE_KEY     = Enum.KeyCode.RightShift
+local FLY_KEY        = Enum.KeyCode.F
+local NOCLIP_KEY     = Enum.KeyCode.N
+local SHIFTLOCK_KEY  = Enum.KeyCode.K
+
+local PUNCH_NAME    = "Punch"
+
+-- Auto Kill: if the current player is not dead after this many seconds, move on to the next one
+local AK_TIMEOUT    = 2
+
+-- Auto Rebirth speed. 0.00000001 is effectively "as fast as Roblox allows"
+-- (it fires once per frame, with several requests each time).
+local REBIRTH_DELAY      = 0.00000001
+local REBIRTH_PER_FRAME  = 4    -- requests sent every frame; raise for faster, lower if it lags
+local REBIRTH_MAX_ACTIVE = 40   -- safety cap on unanswered requests so it can't flood and freeze you
+
+local CONFIG_FILE = "AzanMLHub.json"
+
+-- Pets tab: safety cap on unanswered Buy Pet / Buy Aura requests so it can't flood and freeze you
+local BUY_MAX_ACTIVE = 40
+
+-- The "Azan ml hub v2" button in Settings loads this raw link once per click.
+-- To use a different script, paste its raw link here.
+local SCRIPT_URL = "https://pasteblox.com/raw/vx9qq2gu8y"
+
+-- Universal tab: these scripts run code from the internet. Only keep links you trust.
+-- Nameless Admin tries each link in order until one works.
+local IY_URL = "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"
+local NA_URLS = {
+	"https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua",
+	"https://raw.githubusercontent.com/FilteringEnabled/NamelessAdmin/main/Source",
+}
+
+local REP_MODES = {
+	{ name = "Slower",      batch = 1, delay = 0.08,  pause = 0.3,  workers = 1 },
+	{ name = "Normal",      batch = 3, delay = 0.01,  pause = 0.05, workers = 1 },
+	{ name = "Faster",      batch = 3, delay = 0.01,  pause = 0.05, workers = 4 },
+	{ name = "Very Faster", batch = 5, delay = 0.005, pause = 0.02, workers = 6 },
+}
+
+local PUNCH_MODES = {
+	{ name = "Slow",   rate = 5,  delay = 0.2,  anim = 2 },
+	{ name = "Normal", rate = 15, delay = 0.1,  anim = 3 },
+	{ name = "Fast",   rate = 20, delay = 0.05, anim = 5 },
+	{ name = "Faster", rate = 25, delay = 0.01, anim = 10 },
+}
+
+local ROCK_DURABILITY = {
+	["Tiny Rock"] = 0, ["Punching Rock"] = 1000, ["Large Rock"] = 100,
+	["Golden Rock"] = 5000, ["Frozen Rock"] = 150000, ["Mythical Rock"] = 400000,
+	["Eternal Rock"] = 750000, ["Legends Rock"] = 1000000,
+	["Muscle King Mountain"] = 5000000, ["Ancient Jungle Rock"] = 10000000,
+	["Industrial Jungle Rock"] = 25000000,
+}
+
+local ROCK_NAMES = {
+	"Tiny Rock", "Punching Rock", "Large Rock", "Golden Rock", "Frozen Rock",
+	"Mythical Rock", "Eternal Rock", "Legends Rock", "Muscle King Mountain",
+	"Ancient Jungle Rock", "Industrial Jungle Rock",
+}
+
+local RATE_MULT     = 4
+local MAX_PER_FRAME = 8
+
+-- Hub colors. "Default" is the original blue look. Add your own the same way.
+local THEMES = {
+	{ name = "Default",   top = Color3.fromRGB(9, 12, 26),  bottom = Color3.fromRGB(2, 3, 7),
+	  cloudA = Color3.fromRGB(35, 90, 170),  cloudB = Color3.fromRGB(25, 60, 130),
+	  on = Color3.fromRGB(45, 95, 185),  off = Color3.fromRGB(18, 22, 36),
+	  line = Color3.fromRGB(52, 62, 95), input = Color3.fromRGB(8, 10, 20),
+	  star = Color3.fromRGB(170, 200, 255), orb = Color3.fromRGB(22, 34, 70) },
+	{ name = "Nebula",    top = Color3.fromRGB(20, 10, 38), bottom = Color3.fromRGB(5, 2, 12),
+	  cloudA = Color3.fromRGB(130, 60, 200), cloudB = Color3.fromRGB(90, 40, 150),
+	  on = Color3.fromRGB(115, 65, 190), off = Color3.fromRGB(30, 18, 48),
+	  line = Color3.fromRGB(90, 62, 135), input = Color3.fromRGB(14, 8, 24),
+	  star = Color3.fromRGB(215, 180, 255), orb = Color3.fromRGB(52, 24, 90) },
+	{ name = "Aurora",    top = Color3.fromRGB(6, 24, 28),  bottom = Color3.fromRGB(1, 7, 9),
+	  cloudA = Color3.fromRGB(30, 170, 150), cloudB = Color3.fromRGB(20, 120, 110),
+	  on = Color3.fromRGB(30, 140, 125), off = Color3.fromRGB(14, 32, 34),
+	  line = Color3.fromRGB(45, 100, 100), input = Color3.fromRGB(5, 16, 18),
+	  star = Color3.fromRGB(170, 255, 235), orb = Color3.fromRGB(14, 66, 62) },
+	{ name = "Supernova", top = Color3.fromRGB(34, 12, 8),  bottom = Color3.fromRGB(10, 3, 2),
+	  cloudA = Color3.fromRGB(200, 80, 35),  cloudB = Color3.fromRGB(150, 45, 30),
+	  on = Color3.fromRGB(185, 75, 40),  off = Color3.fromRGB(40, 20, 16),
+	  line = Color3.fromRGB(125, 68, 52), input = Color3.fromRGB(20, 9, 7),
+	  star = Color3.fromRGB(255, 205, 170), orb = Color3.fromRGB(90, 32, 16) },
+	{ name = "Galaxy",    top = Color3.fromRGB(32, 8, 28),  bottom = Color3.fromRGB(9, 2, 8),
+	  cloudA = Color3.fromRGB(200, 50, 150), cloudB = Color3.fromRGB(130, 35, 120),
+	  on = Color3.fromRGB(180, 55, 140), off = Color3.fromRGB(42, 16, 38),
+	  line = Color3.fromRGB(128, 58, 108), input = Color3.fromRGB(22, 7, 19),
+	  star = Color3.fromRGB(255, 190, 235), orb = Color3.fromRGB(86, 20, 70) },
+	{ name = "Eclipse",   top = Color3.fromRGB(26, 22, 10), bottom = Color3.fromRGB(7, 6, 2),
+	  cloudA = Color3.fromRGB(190, 150, 40), cloudB = Color3.fromRGB(130, 100, 25),
+	  on = Color3.fromRGB(170, 130, 35), off = Color3.fromRGB(36, 30, 14),
+	  line = Color3.fromRGB(118, 98, 48), input = Color3.fromRGB(18, 15, 6),
+	  star = Color3.fromRGB(255, 235, 170), orb = Color3.fromRGB(80, 62, 14) },
+}
+
+local Players      = game:GetService("Players")
+local UIS          = game:GetService("UserInputService")
+local RS           = game:GetService("ReplicatedStorage")
+local RunService   = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local HttpService  = game:GetService("HttpService")
+local Lighting     = game:GetService("Lighting")
+local Stats        = game:GetService("Stats")
+
+local lp  = Players.LocalPlayer
+local env = (getgenv and getgenv()) or _G
+
+-- running the script twice: shut the old copy down first
+if env.AzanMLStop then
+	pcall(env.AzanMLStop)
+end
+
+-- ===== saved settings (hub color, floating buttons) =====
+local config = { theme = "Default", elerium = false, pins = {}, pinPos = {}, pinsOn = true }
+local canFile = (writefile and readfile and isfile) and true or false
+
+local function saveConfig()
+	if not canFile then return end
+	pcall(function()
+		writefile(CONFIG_FILE, HttpService:JSONEncode(config))
+	end)
+end
+
+local function loadConfig()
+	if not canFile then return end
+	pcall(function()
+		if isfile(CONFIG_FILE) then
+			local data = HttpService:JSONDecode(readfile(CONFIG_FILE))
+			if type(data) == "table" then
+				if type(data.theme) == "string" then config.theme = data.theme end
+				if type(data.elerium) == "boolean" then config.elerium = data.elerium end
+				if type(data.pinsOn) == "boolean" then config.pinsOn = data.pinsOn end
+				if type(data.pins) == "table" then
+					for k, v in pairs(data.pins) do
+						if type(k) == "string" and v == true then config.pins[k] = true end
+					end
+				end
+				if type(data.pinPos) == "table" then
+					for k, v in pairs(data.pinPos) do
+						if type(k) == "string" and type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) then
+							config.pinPos[k] = { v[1], v[2] }
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+loadConfig()
+saveConfig()   -- rewrites the file, which removes any key saved by the old version
+
+local theme = THEMES[1]
+local OFF_COL, ON_COL, INPUT = theme.off, theme.on, theme.input
+local TEXT = Color3.fromRGB(222, 228, 242)
+local GREY = Color3.fromRGB(140, 152, 180)
+
+local function applyTheme(name)
+	local found = THEMES[1]
+	for _, t in ipairs(THEMES) do
+		if t.name == name then found = t break end
+	end
+	theme = found
+	OFF_COL, ON_COL, INPUT = theme.off, theme.on, theme.input
+	return theme
+end
+
+applyTheme(config.theme)
+
+local state = {
+	alive = true,
+	reb = false,
+	rep = false, repMode = 2,
+	punch = false,
+	autoRock = false,
+	walk = false, walkSpeed = 50,
+	jump = false, jumpPower = 100,
+	fly = false, flySpeed = 60,
+	infJump = false,
+	antiAfk = true,   -- ON by default
+	boss = false, bossDist = 65,
+	ak = false, akDist = 3,
+	antiFling = true,
+	karmaMode = 0,   -- 0 = off, 1 = farm EVIL karma, 2 = farm GOOD karma
+	punchMode = 2,
+	antiLag = false,
+	walkWater = false,
+	hatch = false, autoSell = false,
+	buyPet = false, buyAura = false,
+	evolve = false, trade = false, autoSpin = false,
+	antiKb = false,   -- Anti Knockback (Rocks tab)
+	-- Universal tab
+	noclip = false, shiftLock = false, zoom = false, clickTp = false,
+	fullbright = false, esp = false,
+}
+local conns = {}      -- connections that live as long as the script
+local hubConns = {}   -- connections that belong to the hub window (rebuilt when the color changes)
+
+-- lowercase, trim the ends, collapse repeated spaces
+-- (so "god loves you" and " God  loves you " both work)
+local function clean(s)
+	return (s:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "))
+end
+
+local validKeys = {}
+for _, k in ipairs(KEYS) do
+	validKeys[clean(k)] = true
+end
+
+local function guiParent()
+	local ok, ui = pcall(function()
+		return gethui and gethui()
+	end)
+	if ok and ui then
+		return ui
+	end
+	return lp:WaitForChild("PlayerGui")
+end
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+
+local function label(parent, text, pos, size, textSize, color, align)
+	return make("TextLabel", {
+		Position = pos,
+		Size = size,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.SourceSans,
+		TextSize = textSize or 16,
+		TextColor3 = color or TEXT,
+		TextXAlignment = align or Enum.TextXAlignment.Left,
+		Text = text,
+	}, parent)
+end
+
+local function button(parent, text, pos, size)
+	local b = make("TextButton", {
+		Position = pos,
+		Size = size,
+		BackgroundColor3 = OFF_COL,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Font = Enum.Font.SourceSansSemibold,
+		TextSize = 20,
+		TextColor3 = Color3.fromRGB(232, 236, 248),
+		Text = text,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 4) }, b)
+	make("UIStroke", { Color = theme.line, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	return b
+end
+
+local function isPress(i)
+	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+end
+
+local function isMove(i)
+	return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
+end
+
+local function makeDraggable(handle, target, store)
+	local info = { moved = false }
+	local dragging, dragStart, startPos
+
+	handle.InputBegan:Connect(function(i)
+		if isPress(i) then
+			dragging = true
+			info.moved = false
+			dragStart = i.Position
+			startPos = target.Position
+			i.Changed:Connect(function()
+				if i.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	table.insert(store or conns, UIS.InputChanged:Connect(function(i)
+		if dragging and isMove(i) then
+			local d = i.Position - dragStart
+			if d.Magnitude > 6 then
+				info.moved = true
+			end
+			if info.moved then
+				target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+			end
+		end
+	end))
+
+	return info
+end
+
+local function bindStep(btn, fn)
+	local held = 0
+	btn.InputBegan:Connect(function(i)
+		if isPress(i) then
+			held = held + 1
+			local id = held
+			fn()
+			task.delay(0.4, function()
+				while held == id and state.alive and btn.Parent do
+					fn()
+					task.wait(0.06)
+				end
+			end)
+			i.Changed:Connect(function()
+				if i.UserInputState == Enum.UserInputState.End then
+					held = held + 1
+				end
+			end)
+		end
+	end)
+end
+
+local stars = {}
+
+local function addStars(parent, count)
+	local holder = make("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Active = false,
+	}, parent)
+	for _ = 1, count do
+		local s = (math.random() < 0.85) and 1 or 2
+		local star = make("Frame", {
+			Size = UDim2.new(0, s, 0, s),
+			Position = UDim2.new(math.random(), 0, math.random(), 0),
+			BackgroundColor3 = (math.random() < 0.5) and Color3.new(1, 1, 1) or theme.star,
+			BackgroundTransparency = 0.2 + math.random() * 0.5,
+			BorderSizePixel = 0,
+		}, holder)
+		stars[#stars + 1] = star
+	end
+end
+
+local function cosmicPanel(frame, starCount)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	frame.ClipsDescendants = true
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(theme.top, theme.bottom),
+	}, frame)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, frame)
+	make("UIStroke", { Color = theme.line, Thickness = 1 }, frame)
+	local clouds = {
+		{ 0.75, 0.3, 0.9, 0.7, theme.cloudA },
+		{ 0.2, 0.78, 0.8, 0.6, theme.cloudB },
+	}
+	for _, c in ipairs(clouds) do
+		for k = 0, 3 do
+			local scale = 1 - k * 0.22
+			local layer = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(c[1], 0, c[2], 0),
+				Size = UDim2.new(c[3] * scale, 0, c[4] * scale, 0),
+				BackgroundColor3 = c[5],
+				BackgroundTransparency = 0.955,
+				BorderSizePixel = 0,
+			}, frame)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, layer)
+		end
+	end
+	addStars(frame, starCount * 2)
+end
+
+task.spawn(function()
+	while state.alive do
+		local s = stars[math.random(1, math.max(#stars, 1))]
+		if s and s.Parent then
+			TweenService:Create(s, TweenInfo.new(0.7), { BackgroundTransparency = 0.1 + math.random() * 0.7 }):Play()
+		end
+		task.wait(0.35)
+	end
+end)
+
+local function getBody()
+	local char = lp.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return char, hum, root
+end
+
+local function unequipTools()
+	local _, hum = getBody()
+	if hum then
+		hum:UnequipTools()
+	end
+end
+
+local function equipTool(char, hum, name)
+	if char:FindFirstChild(name) then return end
+	local tool = lp.Backpack:FindFirstChild(name)
+	if tool then
+		hum:EquipTool(tool)
+	end
+end
+
+local function rockKey(name)
+	local k = name:lower():gsub("%s", "")
+	return k
+end
+
+local rockSet = {}
+for _, n in ipairs(ROCK_NAMES) do
+	rockSet[rockKey(n)] = true
+end
+local selectedKey = nil
+
+local rocks, lastScan = {}, 0
+
+local function rockPart(inst)
+	if inst:IsA("BasePart") then return inst end
+	local p = inst:FindFirstChild("Rock", true)
+	if p and p:IsA("BasePart") then return p end
+	return inst:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function scanRocks()
+	rocks = {}
+	local mf = workspace:FindFirstChild("machinesFolder")
+	if not mf then return end
+	local seen = {}
+	local function add(inst)
+		if seen[inst] then return end
+		local p = rockPart(inst)
+		if p then
+			seen[inst] = true
+			rocks[#rocks + 1] = { part = p, inst = inst, name = inst.Name, key = rockKey(inst.Name) }
+		end
+	end
+	local all = mf:GetDescendants()
+	for _, d in ipairs(all) do
+		if rockSet[rockKey(d.Name)] then add(d) end
+	end
+	local found = {}
+	for _, r in ipairs(rocks) do found[r.key] = true end
+	for name, need in pairs(ROCK_DURABILITY) do
+		local key = rockKey(name)
+		if not found[key] then
+			for _, d in ipairs(all) do
+				if d.Name == "neededDurability" and d:IsA("ValueBase") and d.Value == need then
+					local holder = d.Parent
+					local p = rockPart(holder)
+					if p and not seen[holder] then
+						seen[holder] = true
+						rocks[#rocks + 1] = { part = p, inst = holder, name = name, key = key }
+					end
+				end
+			end
+		end
+	end
+	if #rocks == 0 then
+		for _, d in ipairs(all) do
+			local k = rockKey(d.Name)
+			if k ~= "rock" and k:find("rock", 1, true) then add(d) end
+		end
+	end
+end
+
+local function refreshRocks()
+	local now = os.clock()
+	if now - lastScan > 5 then
+		lastScan = now
+		scanRocks()
+	end
+end
+
+local function surfaceDist(part, root)
+	return math.max(0, (part.Position - root.Position).Magnitude - part.Size.Magnitude / 2)
+end
+
+local function nearestRock(root, maxDist)
+	refreshRocks()
+	local best, bestD
+	for _, r in ipairs(rocks) do
+		if r.part.Parent then
+			local d = surfaceDist(r.part, root)
+			if d <= maxDist and (not bestD or d < bestD) then
+				best, bestD = r, d
+			end
+		end
+	end
+	return best
+end
+
+local bossTarget, lastBossScan = nil, 0
+local bossVel, bossGyro, bossGrav
+local bossHold   -- last position over the boss, used to keep floating after the boss dies
+
+local function findBoss()
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("BasePart") and (obj.Name == "BossDamageHitbox" or obj.Name == "Boss")
+			and obj:FindFirstAncestor("BossArena") then
+			return obj
+		end
+	end
+	return nil
+end
+
+local function clearBossBodies()
+	if bossVel then bossVel:Destroy() end
+	if bossGyro then bossGyro:Destroy() end
+	if bossGrav then bossGrav:Destroy() end
+	bossVel, bossGyro, bossGrav = nil, nil, nil
+	bossHold = nil
+	local _, hum = getBody()
+	if hum then
+		hum.PlatformStand = false
+	end
+end
+
+local function leaveBoss()
+	bossTarget = nil
+	clearBossBodies()
+end
+
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	local _, hum, root = getBody()
+	if not (state.boss and hum and root) or hum.Health <= 0 then
+		if bossTarget or bossVel then leaveBoss() end
+		return
+	end
+
+	if os.clock() - lastBossScan > 1 or (bossTarget and not bossTarget:IsDescendantOf(workspace)) then
+		lastBossScan = os.clock()
+		bossTarget = findBoss()
+	end
+	if not bossTarget then
+		-- boss is dead / gone: keep floating at the last spot until Kill Boss is turned off
+		if bossVel and bossHold then
+			hum.PlatformStand = true
+			bossVel.Velocity = Vector3.new()
+			if bossGyro then bossGyro.CFrame = bossHold end
+			root.CFrame = bossHold
+		end
+		return
+	end
+
+	hum.PlatformStand = true
+
+	if not bossGrav or bossGrav.Parent ~= root then
+		if bossGrav then bossGrav:Destroy() end
+		bossGrav = make("BodyForce", { Name = "BossAntiGrav" }, root)
+	end
+	bossGrav.Force = Vector3.new(0, workspace.Gravity * root.AssemblyMass, 0)
+
+	if not bossVel or bossVel.Parent ~= root then
+		if bossVel then bossVel:Destroy() end
+		bossVel = make("BodyVelocity", {
+			Name = "BossBodyVel",
+			MaxForce = Vector3.new(math.huge, math.huge, math.huge),
+			P = 1250,
+			Velocity = Vector3.new(),
+		}, root)
+	end
+
+	if not bossGyro or bossGyro.Parent ~= root then
+		if bossGyro then bossGyro:Destroy() end
+		bossGyro = make("BodyGyro", {
+			Name = "BossBodyGyro",
+			MaxTorque = Vector3.new(math.huge, math.huge, math.huge),
+			P = 30000,
+			D = 500,
+		}, root)
+	end
+
+	local pos = bossTarget.Position + Vector3.new(0, state.bossDist, 0)
+	local cf = CFrame.new(pos) * CFrame.Angles(math.rad(-90), 0, 0)
+	root.CFrame = cf
+	bossHold = cf
+	bossVel.Velocity = Vector3.new()
+	bossGyro.CFrame = cf
+end))
+
+-- sets keyed by UserId. akTargets empty = target ALL players. akProtected = never touched.
+local akTargets, akProtected = {}, {}
+local akPart, akCurrent, akSwitch, akIdx, akReturn = nil, nil, 0, 0, nil
+
+local function aliveInfo(p)
+	local c = p.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if h and r and h.Health > 0 then
+		return h, r
+	end
+	return nil
+end
+
+-- Karma: killing a GOOD-karma player gives you evil karma, killing an EVIL-karma player gives you good karma.
+-- Reads the player's karma values (any value whose name has "karma" + "good"/"evil", on the player or in leaderstats).
+local function karmaSide(p)
+	local good, evil
+	local function scan(container)
+		if not container then return end
+		for _, v in ipairs(container:GetChildren()) do
+			if v:IsA("ValueBase") then
+				local n = v.Name:lower()
+				if n:find("karma", 1, true) then
+					local val = tonumber(v.Value)
+					if val then
+						if n:find("good", 1, true) then
+							good = val
+						elseif n:find("evil", 1, true) or n:find("bad", 1, true) then
+							evil = val
+						end
+					end
+				end
+			end
+		end
+	end
+	scan(p)
+	scan(p:FindFirstChild("leaderstats"))
+	if good and evil then
+		if good > evil then return "good" end
+		if evil > good then return "evil" end
+	elseif good and good > 0 then
+		return "good"
+	elseif evil and evil > 0 then
+		return "evil"
+	end
+	return nil
+end
+
+local function akEligible(p)
+	if p == lp or akProtected[p.UserId] then return false end
+	if next(akTargets) ~= nil and not akTargets[p.UserId] then return false end
+	if state.karmaMode == 1 and karmaSide(p) ~= "good" then return false end   -- evil farm: hit good players
+	if state.karmaMode == 2 and karmaSide(p) ~= "evil" then return false end   -- good farm: hit evil players
+	return aliveInfo(p) ~= nil
+end
+
+local function akKarmaText()
+	if state.karmaMode == 0 then return "Karma farm: Off" end
+	local n = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if akEligible(p) then n = n + 1 end
+	end
+	return (state.karmaMode == 1 and "Farm EVIL karma" or "Farm GOOD karma") .. " (" .. n .. " target" .. (n == 1 and "" or "s") .. ")"
+end
+
+local function pickAK()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if akEligible(p) then
+			list[#list + 1] = p
+		end
+	end
+	if #list == 0 then return nil end
+
+	-- stay on the current player until they die or AK_TIMEOUT seconds pass
+	if akCurrent and akEligible(akCurrent) and os.clock() - akSwitch < AK_TIMEOUT then
+		return akCurrent
+	end
+
+	-- move on to the next player in the list
+	local from = akIdx
+	if akCurrent then
+		for i, p in ipairs(list) do
+			if p == akCurrent then from = i break end
+		end
+	end
+	akIdx = from % #list + 1
+	akSwitch = os.clock()
+	return list[akIdx]
+end
+
+local function leaveAK()
+	akPart, akCurrent = nil, nil
+	if akReturn then
+		local back = akReturn
+		akReturn = nil
+		if back.root.Parent then
+			back.root.CFrame = back.cf
+			back.root.AssemblyLinearVelocity = Vector3.new()
+		end
+	end
+end
+
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	local _, hum, root = getBody()
+	if not (state.ak and hum and root) or hum.Health <= 0 then
+		if akPart or akReturn then leaveAK() end
+		return
+	end
+
+	if not akReturn or akReturn.root ~= root then
+		akReturn = { root = root, cf = root.CFrame }
+	end
+
+	local p = pickAK()
+	if not p then
+		akPart, akCurrent = nil, nil
+		return
+	end
+	local _, tr = aliveInfo(p)
+	akCurrent, akPart = p, tr
+
+	local behind = (tr.CFrame * CFrame.new(0, 0, state.akDist)).Position
+	root.CFrame = CFrame.lookAt(behind, Vector3.new(tr.Position.X, behind.Y, tr.Position.Z))
+	root.AssemblyLinearVelocity = Vector3.new()
+	root.AssemblyAngularVelocity = Vector3.new()
+end))
+
+local flingSaved = {}
+
+local function restoreFling()
+	for part, props in pairs(flingSaved) do
+		if part.Parent then
+			part.CustomPhysicalProperties = props or nil
+		end
+	end
+	flingSaved = {}
+end
+
+table.insert(conns, RunService.Stepped:Connect(function()
+	local char, _, root = getBody()
+	local active = state.antiFling and (akPart or bossTarget) and char and root
+	if not active then
+		if next(flingSaved) then restoreFling() end
+		return
+	end
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if flingSaved[d] == nil then
+				flingSaved[d] = d.CustomPhysicalProperties or false
+			end
+			d.CustomPhysicalProperties = PhysicalProperties.new(100, 0.3, 0, 100, 100)
+		end
+	end
+	root.AssemblyLinearVelocity = Vector3.new()
+	root.AssemblyAngularVelocity = Vector3.new()
+end))
+
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	if not (state.antiFling and (akPart or bossTarget)) then return end
+	local _, _, root = getBody()
+	if root then
+		root.AssemblyLinearVelocity = Vector3.new()
+		root.AssemblyAngularVelocity = Vector3.new()
+	end
+end))
+
+-- ===== Anti Knockback =====
+-- Same idea as the Silence hub: a BodyVelocity on your root that cancels sideways pushes.
+-- It switches itself off while you walk or fly so you can still move.
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	local _, hum, root = getBody()
+	local bv = root and root:FindFirstChild("AzanAntiKnockback")
+	if not (state.antiKb and hum and root and hum.Health > 0) then
+		if bv then bv:Destroy() end
+		return
+	end
+	if not bv then
+		bv = Instance.new("BodyVelocity")
+		bv.Name = "AzanAntiKnockback"
+		bv.P = 1250
+		bv.Velocity = Vector3.new()
+		bv.MaxForce = Vector3.new()
+		bv.Parent = root
+	end
+	local moving = hum.MoveDirection.Magnitude > 0 or state.fly
+	bv.MaxForce = moving and Vector3.new() or Vector3.new(100000, 0, 100000)
+end))
+
+local noclipSaved, noclipChar = {}, nil
+
+local function restoreNoclip()
+	for part, was in pairs(noclipSaved) do
+		if part.Parent then
+			part.CanCollide = was
+		end
+	end
+	noclipSaved = {}
+end
+
+-- noclip turns on by itself only while Auto Kill is running, or when you switch Noclip on
+-- in the Universal tab (Auto Punch / Auto Rock / Kill Boss no longer use noclip)
+table.insert(conns, RunService.Stepped:Connect(function()
+	if not (state.ak or state.noclip) then
+		if next(noclipSaved) then restoreNoclip() end
+		return
+	end
+	local char = lp.Character
+	if not char then return end
+	if char ~= noclipChar then
+		noclipChar = char
+		noclipSaved = {}
+	end
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if noclipSaved[d] == nil then
+				noclipSaved[d] = d.CanCollide
+			end
+			d.CanCollide = false
+		end
+	end
+end))
+
+local oldWalk, oldJump
+local flyVel, flyGyro
+
+local function restoreWalk()
+	if oldWalk and oldWalk.hum.Parent then
+		oldWalk.hum.WalkSpeed = oldWalk.speed
+	end
+	oldWalk = nil
+end
+
+local function restoreJump()
+	if oldJump and oldJump.hum.Parent then
+		oldJump.hum.JumpPower = oldJump.power
+		oldJump.hum.UseJumpPower = oldJump.use
+	end
+	oldJump = nil
+end
+
+local function stopFly()
+	if flyVel then flyVel:Destroy() end
+	if flyGyro then flyGyro:Destroy() end
+	flyVel, flyGyro = nil, nil
+end
+
+local function updateFly(hum, root)
+	if not flyVel or flyVel.Parent ~= root then
+		stopFly()
+		flyVel = make("BodyVelocity", { MaxForce = Vector3.new(1e9, 1e9, 1e9), Velocity = Vector3.new() }, root)
+		flyGyro = make("BodyGyro", { MaxTorque = Vector3.new(1e9, 1e9, 1e9), P = 1e4, CFrame = root.CFrame }, root)
+	end
+	local cam = workspace.CurrentCamera
+	local look, right = cam.CFrame.LookVector, cam.CFrame.RightVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.001 and flat.Unit or Vector3.new(0, 0, -1)
+	local md = hum.MoveDirection
+	local dir = look * md:Dot(flat) + right * md:Dot(right)
+	if not UIS:GetFocusedTextBox() then
+		if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+		if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
+	end
+	flyVel.Velocity = dir * state.flySpeed
+	flyGyro.CFrame = CFrame.new(root.Position, root.Position + flat)
+end
+
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	local _, hum, root = getBody()
+	if not (hum and root) or hum.Health <= 0 then
+		stopFly()
+		return
+	end
+
+	if state.walk then
+		if not oldWalk or oldWalk.hum ~= hum then
+			oldWalk = { hum = hum, speed = hum.WalkSpeed }
+		end
+		hum.WalkSpeed = state.walkSpeed
+	elseif oldWalk then
+		restoreWalk()
+	end
+
+	if state.jump then
+		if not oldJump or oldJump.hum ~= hum then
+			oldJump = { hum = hum, power = hum.JumpPower, use = hum.UseJumpPower }
+		end
+		hum.UseJumpPower = true
+		hum.JumpPower = state.jumpPower
+	elseif oldJump then
+		restoreJump()
+	end
+
+	if state.fly and not (bossTarget or akPart) then
+		updateFly(hum, root)
+	elseif flyVel then
+		stopFly()
+	end
+end))
+
+-- Anti AFK (on by default): tells Roblox you are still playing so you don't get kicked after 20 minutes
+table.insert(conns, lp.Idled:Connect(function()
+	if not state.antiAfk then return end
+	pcall(function()
+		local vu = game:GetService("VirtualUser")
+		vu:CaptureController()
+		vu:ClickButton2(Vector2.new())
+	end)
+end))
+
+table.insert(conns, UIS.JumpRequest:Connect(function()
+	local _, hum = getBody()
+	if state.infJump and hum and hum.Health > 0 then
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end))
+
+local function selectedNeed()
+	for name, need in pairs(ROCK_DURABILITY) do
+		if rockKey(name) == selectedKey then return need end
+	end
+	return nil
+end
+
+local rockTargets, rockTargetNeed, lastTargetScan = {}, nil, 0
+
+local function touchRock(char)
+	local need = selectedNeed()
+	local folder = workspace:FindFirstChild("machinesFolder")
+	if not (need and folder and firetouchinterest) then return end
+	if need ~= rockTargetNeed or os.clock() - lastTargetScan > 3 then
+		rockTargets, rockTargetNeed, lastTargetScan = {}, need, os.clock()
+		for _, v in ipairs(folder:GetDescendants()) do
+			if v.Name == "neededDurability" and v:IsA("ValueBase") and v.Value == need then
+				local rock = v.Parent:FindFirstChild("Rock")
+				if rock then table.insert(rockTargets, rock) end
+			end
+		end
+	end
+	for _, rock in ipairs(rockTargets) do
+		for _, handName in ipairs({ "LeftHand", "RightHand" }) do
+			local hand = char:FindFirstChild(handName)
+			if hand and rock.Parent then
+				pcall(function()
+					firetouchinterest(rock, hand, 0)
+					firetouchinterest(rock, hand, 1)
+				end)
+			end
+		end
+	end
+end
+
+local repRun = 0
+
+local function restartReps()
+	repRun = repRun + 1
+	if not state.rep then return end
+	local id, mode = repRun, REP_MODES[state.repMode]
+	local count = 0
+	for _ = 1, mode.workers do
+		task.spawn(function()
+			while state.alive and state.rep and repRun == id do
+				local ev = lp:FindFirstChild("muscleEvent")
+				if ev then
+					for _ = 1, mode.batch do
+						ev:FireServer("rep")
+						count = count + 1
+					end
+				end
+				task.wait(mode.delay)
+				if count >= 100 then
+					task.wait(mode.pause)
+					count = 0
+				end
+			end
+		end)
+	end
+end
+
+local acc, flip, lastSwing = 0, false, 0
+local lastBossHit = 0   -- last time this script hit the boss (used by the boss damage counter)
+table.insert(conns, RunService.Heartbeat:Connect(function(dt)
+	if not (state.punch or state.autoRock or bossTarget or akPart) then
+		acc = 0
+		return
+	end
+
+	local char, hum = getBody()
+	local ev = lp:FindFirstChild("muscleEvent")
+	if not (ev and hum) or hum.Health <= 0 then
+		acc = 0
+		return
+	end
+
+	local speed = PUNCH_MODES[state.punchMode].rate
+	equipTool(char, hum, PUNCH_NAME)
+
+	if dt > 0.1 then
+		acc = 0
+		return
+	end
+
+	do
+		local mode = PUNCH_MODES[state.punchMode]
+		local tool = char:FindFirstChild(PUNCH_NAME)
+		local now = os.clock()
+		if tool and now - lastSwing >= mode.delay then
+			lastSwing = now
+			pcall(function()
+				local cooldown = tool:FindFirstChild("attackTime")
+				if cooldown then cooldown.Value = 0 end
+				tool:Activate()
+				for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+					track:AdjustSpeed(mode.anim)
+				end
+			end)
+			if state.autoRock then touchRock(char) end
+			local hitPart = bossTarget or akPart
+			if bossTarget then lastBossHit = now end
+			if hitPart and firetouchinterest then
+				for _, handName in ipairs({ "LeftHand", "RightHand" }) do
+					local hand = char:FindFirstChild(handName)
+					if hand then
+						pcall(function()
+							firetouchinterest(hitPart, hand, 0)
+							firetouchinterest(hitPart, hand, 1)
+						end)
+					end
+				end
+			end
+		end
+	end
+
+	acc = acc + dt * speed * RATE_MULT
+	local whole = math.floor(acc)
+	acc = acc - whole
+	for _ = 1, math.min(whole, MAX_PER_FRAME) do
+		flip = not flip
+		ev:FireServer("punch", flip and "rightHand" or "leftHand")
+	end
+end))
+
+-- ===== Anti-Lag: lowers graphics for more FPS, and puts everything back when turned off =====
+local lagSaved = setmetatable({}, { __mode = "k" })
+local lagConns, lagRun, lagQuality = {}, 0, nil
+local LAG_PARTICLES = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true }
+local LAG_EFFECTS = {
+	BlurEffect = true, BloomEffect = true, SunRaysEffect = true,
+	ColorCorrectionEffect = true, DepthOfFieldEffect = true,
+}
+
+local function lagSet(inst, prop, value)
+	local saved = lagSaved[inst]
+	if not saved then
+		saved = {}
+		lagSaved[inst] = saved
+	end
+	if saved[prop] == nil then
+		saved[prop] = inst[prop]
+	end
+	inst[prop] = value
+end
+
+local function lagApply(inst)
+	pcall(function()
+		local cls = inst.ClassName
+		if LAG_PARTICLES[cls] or LAG_EFFECTS[cls] then
+			lagSet(inst, "Enabled", false)
+		elseif inst:IsA("BasePart") and not inst:IsA("Terrain") then
+			lagSet(inst, "Material", Enum.Material.SmoothPlastic)
+			lagSet(inst, "Reflectance", 0)
+			lagSet(inst, "CastShadow", false)
+		end
+	end)
+end
+
+local function setAntiLag(on)
+	lagRun = lagRun + 1
+	local id = lagRun
+	for _, c in ipairs(lagConns) do c:Disconnect() end
+	lagConns = {}
+
+	if on then
+		pcall(function()
+			lagQuality = lagQuality or settings().Rendering.QualityLevel
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+		end)
+		pcall(function()
+			lagSet(Lighting, "GlobalShadows", false)
+		end)
+		lagConns[1] = workspace.DescendantAdded:Connect(lagApply)
+		lagConns[2] = Lighting.DescendantAdded:Connect(lagApply)
+		task.spawn(function()
+			local n = 0
+			for _, d in ipairs(workspace:GetDescendants()) do
+				if lagRun ~= id or not state.alive then return end
+				lagApply(d)
+				n = n + 1
+				if n % 400 == 0 then task.wait() end
+			end
+			for _, d in ipairs(Lighting:GetDescendants()) do
+				lagApply(d)
+			end
+		end)
+	else
+		for inst, props in pairs(lagSaved) do
+			if inst.Parent then
+				for prop, value in pairs(props) do
+					pcall(function() inst[prop] = value end)
+				end
+			end
+		end
+		lagSaved = setmetatable({}, { __mode = "k" })
+		if lagQuality then
+			pcall(function() settings().Rendering.QualityLevel = lagQuality end)
+			lagQuality = nil
+		end
+	end
+end
+
+-- ===== Status: ping / FPS / wifi bars =====
+local fpsFrames, fpsLast, fpsValue = 0, os.clock(), 60
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	fpsFrames = fpsFrames + 1
+end))
+
+local statusText, wifiBars = nil, {}
+local BAR_OFF = Color3.fromRGB(60, 66, 85)
+
+local function getPing()
+	local ok, v = pcall(function()
+		return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+	end)
+	if ok and v then return math.floor(v + 0.5) end
+	local ok2, p = pcall(function() return lp:GetNetworkPing() * 2000 end)
+	if ok2 and p then return math.floor(p + 0.5) end
+	return nil
+end
+
+local function pingQuality(p)
+	if not p then return 0, Color3.fromRGB(220, 90, 90) end
+	if p < 60 then return 4, Color3.fromRGB(80, 205, 110) end
+	if p < 120 then return 3, Color3.fromRGB(150, 205, 90) end
+	if p < 200 then return 2, Color3.fromRGB(230, 200, 80) end
+	if p < 350 then return 1, Color3.fromRGB(230, 140, 70) end
+	return 1, Color3.fromRGB(220, 90, 90)
+end
+
+local function updateStatus()
+	local now = os.clock()
+	local dt = now - fpsLast
+	if dt >= 0.4 then
+		fpsValue = math.floor(fpsFrames / dt + 0.5)
+		fpsFrames = 0
+		fpsLast = now
+	end
+	if not (statusText and statusText.Parent) then return end
+	local ping = getPing()
+	statusText.Text = "Ping: " .. (ping and (ping .. " ms") or "?") .. "   |   FPS: " .. fpsValue
+	local bars, col = pingQuality(ping)
+	for i, b in ipairs(wifiBars) do
+		if b.Parent then
+			b.BackgroundColor3 = (i <= bars) and col or BAR_OFF
+		end
+	end
+end
+
+local rockLabel, bossLabel, akLabel, akKarmaBtn, bossDmgLabel, bossHpLabel, bossSrcLabel
+
+local STATS = { "Strength", "Rebirths", "Durability" }
+local statLabels, statStart = {}, {}
+
+local function statValue(name)
+	local ls = lp:FindFirstChild("leaderstats")
+	local v = (ls and ls:FindFirstChild(name)) or lp:FindFirstChild(name)
+	return v and tonumber(v.Value)
+end
+
+local function short(n)
+	local sign = n < 0 and "-" or ""
+	n = math.abs(n)
+	for _, u in ipairs({ { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+		if n >= u[1] then
+			return sign .. string.format("%.2f", n / u[1]) .. u[2]
+		end
+	end
+	return sign .. string.format("%.0f", n)
+end
+
+local function updateGains()
+	for name, text in pairs(statLabels) do
+		local now = statValue(name)
+		if now then
+			statStart[name] = statStart[name] or now
+			local gain = now - statStart[name]
+			text.Text = name .. ": " .. short(now) .. "  |  Gained: " .. short(gain)
+		else
+			text.Text = name .. ": ?"
+		end
+	end
+end
+
+-- ===== Boss damage counter (YOUR damage, not the team's) =====
+-- 1) It first looks for a damage number the game keeps for you (on you, in the boss arena, or
+--    on an on-screen boss damage list) and counts how much that number goes up.
+-- 2) If the game has no such number, it makes an ESTIMATE: every time the boss loses health
+--    while you are hitting it, your share is that loss split between you and the other
+--    players standing near the boss.
+local bossDmg = {
+	mine = 0, method = "none", mineLabel = "",
+	boss = nil, src = nil, last = nil, cur = nil, max = nil,
+	mineGet = nil, mineLast = nil,
+	scanAt = 0, findAt = 0, mineAt = 0,
+}
+
+bossDmg.mult = { k = 1e3, m = 1e6, b = 1e9, t = 1e12 }
+function bossDmg.num(text)
+	local t = tostring(text):gsub(",", "")
+	local n, suf = t:match("(%d+%.?%d*)%s*([KkMmBbTt]?)%s*$")
+	n = tonumber(n)
+	if not n then return nil end
+	return n * (bossDmg.mult[suf:lower()] or 1)
+end
+
+function bossDmg.isNum(v)
+	return v:IsA("NumberValue") or v:IsA("IntValue")
+end
+
+-- the boss's own health (a Humanoid, a health value or a Health attribute)
+function bossDmg.findHealth(part)
+	local roots = {}
+	local m = part:FindFirstAncestorOfClass("Model")
+	if m then roots[#roots + 1] = m end
+	local arena = part:FindFirstAncestor("BossArena")
+	if arena and arena ~= m then roots[#roots + 1] = arena end
+	for _, r in ipairs(roots) do
+		local hum = r:FindFirstChildWhichIsA("Humanoid", true)
+		if hum then return { kind = "hum", obj = hum } end
+		for _, d in ipairs(r:GetDescendants()) do
+			if bossDmg.isNum(d) then
+				local n = d.Name:lower()
+				if n:find("health", 1, true) and not n:find("max", 1, true) then
+					return { kind = "val", obj = d }
+				end
+			end
+		end
+		if type(r:GetAttribute("Health")) == "number" then
+			return { kind = "attr", obj = r }
+		end
+	end
+	return nil
+end
+
+function bossDmg.read(src)
+	if not (src and src.obj and src.obj.Parent) then return nil end
+	if src.kind == "hum" then return src.obj.Health, src.obj.MaxHealth end
+	if src.kind == "val" then return tonumber(src.obj.Value) end
+	return tonumber(src.obj:GetAttribute("Health"))
+end
+
+-- true when a text is your name (also "1. Name", "#2 Name")
+function bossDmg.isMe(text)
+	local t = tostring(text):lower():gsub("^%s*#?%d+[%.%):%-]*%s+", "")
+	return t == lp.Name:lower() or t == lp.DisplayName:lower()
+end
+
+-- looks for a damage number that belongs to YOU. Gives back a function that reads it, and a name for it.
+function bossDmg.findMine(boss)
+	-- a) a damage value on you / in your leaderstats
+	local function scanOwn(c)
+		if not c then return nil end
+		for _, v in ipairs(c:GetChildren()) do
+			if bossDmg.isNum(v) then
+				local n = v.Name:lower()
+				if n:find("damage", 1, true) and not (n:find("max", 1, true) or n:find("mult", 1, true)
+					or n:find("boost", 1, true) or n:find("per", 1, true) or n:find("power", 1, true)) then
+					return function() return v.Parent and v.Value end, "your '" .. v.Name .. "' stat"
+				end
+			end
+		end
+		return nil
+	end
+	local get, what = scanOwn(lp)
+	if get then return get, what end
+	get, what = scanOwn(lp:FindFirstChild("leaderstats"))
+	if get then return get, what end
+
+	-- b) an entry with your name inside the boss arena (or a boss / damage folder in ReplicatedStorage)
+	local arena = boss:FindFirstAncestor("BossArena")
+	local function tagged(d, root)
+		local p = d.Parent
+		while p and p ~= root do
+			local n = p.Name:lower()
+			if n:find("damage", 1, true) or n:find("boss", 1, true) then return true end
+			p = p.Parent
+		end
+		return false
+	end
+	for _, root in ipairs({ arena, RS }) do
+		if root then
+			for _, nm in ipairs({ lp.Name, lp.DisplayName, tostring(lp.UserId) }) do
+				local d = root:FindFirstChild(nm, true)
+				if d and (root == arena or tagged(d, root)) then
+					local g
+					if bossDmg.isNum(d) then
+						g = function() return d.Parent and d.Value end
+					else
+						for _, c in ipairs(d:GetChildren()) do
+							if bossDmg.isNum(c) then
+								g = function() return c.Parent and c.Value end
+								break
+							end
+						end
+					end
+					if g then return g, "boss damage list in the game" end
+				end
+			end
+		end
+	end
+
+	-- c) an on-screen boss damage list: a row with your name and a number next to it
+	local pg = lp:FindFirstChild("PlayerGui")
+	if pg then
+		for _, d in ipairs(pg:GetDescendants()) do
+			if d:IsA("TextLabel") and bossDmg.isMe(d.Text) then
+				local ok, p = false, d.Parent
+				while p and p ~= pg do
+					local n = p.Name:lower()
+					if n:find("boss", 1, true) or n:find("damage", 1, true) then ok = true break end
+					p = p.Parent
+				end
+				local row = d.Parent
+				if ok and row then
+					for _, o in ipairs(row:GetDescendants()) do
+						if o ~= d and o:IsA("TextLabel") and not bossDmg.isMe(o.Text) and bossDmg.num(o.Text) then
+							return function() return o.Parent and bossDmg.num(o.Text) end, "on-screen boss damage list"
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+
+	-- find the boss (looks again every 2 seconds while there is none)
+	if not (bossDmg.boss and bossDmg.boss.Parent) then
+		bossDmg.boss, bossDmg.src, bossDmg.last, bossDmg.cur, bossDmg.max = nil, nil, nil, nil, nil
+		bossDmg.mineGet, bossDmg.mineLast, bossDmg.method = nil, nil, "none"
+		if now - bossDmg.scanAt < 2 then return end
+		bossDmg.scanAt = now
+		local arena = workspace:FindFirstChild("BossArena", true)
+		if arena then
+			for _, d in ipairs(arena:GetDescendants()) do
+				if d:IsA("BasePart") and (d.Name == "BossDamageHitbox" or d.Name == "Boss") then
+					bossDmg.boss = d
+					break
+				end
+			end
+		end
+		if not bossDmg.boss then return end
+	end
+	local boss = bossDmg.boss
+
+	-- the boss's health
+	if not (bossDmg.src and bossDmg.src.obj.Parent) then
+		bossDmg.src, bossDmg.last = nil, nil
+		if now - bossDmg.findAt >= 1 then
+			bossDmg.findAt = now
+			bossDmg.src = bossDmg.findHealth(boss)
+		end
+	end
+	local cur, max = bossDmg.read(bossDmg.src)
+	local drop = 0
+	if cur then
+		if bossDmg.last and cur < bossDmg.last then drop = bossDmg.last - cur end
+		bossDmg.last, bossDmg.cur, bossDmg.max = cur, cur, max
+	end
+
+	-- a damage number the game keeps for you (looks again every 4 seconds)
+	if not bossDmg.mineGet and now - bossDmg.mineAt >= 4 then
+		bossDmg.mineAt = now
+		bossDmg.mineGet, bossDmg.mineLabel = bossDmg.findMine(boss)
+		bossDmg.mineLast = nil
+	end
+
+	if bossDmg.mineGet then
+		local v = bossDmg.mineGet()
+		if v == nil then
+			bossDmg.mineGet = nil
+		else
+			if bossDmg.mineLast and v > bossDmg.mineLast then
+				bossDmg.mine = bossDmg.mine + (v - bossDmg.mineLast)
+			end
+			bossDmg.mineLast = v
+			bossDmg.method = "stat"
+		end
+	else
+		bossDmg.method = "est"
+		if drop > 0 then
+			local _, _, root = getBody()
+			local attacking = now - lastBossHit < 0.5
+				or (state.punch and root and (root.Position - boss.Position).Magnitude < 80)
+			if attacking then
+				local others = 0
+				for _, p in ipairs(Players:GetPlayers()) do
+					local r = p ~= lp and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					local h = r and p.Character:FindFirstChildOfClass("Humanoid")
+					if r and h and h.Health > 0 and (r.Position - boss.Position).Magnitude < 150 then
+						others = others + 1
+					end
+				end
+				bossDmg.mine = bossDmg.mine + drop / (1 + others)
+			end
+		end
+	end
+end))
+
+-- Auto Rebirth: no delay. It keeps asking the server to rebirth every frame,
+-- so the instant your strength is high enough the rebirth goes through.
+local rebActive = 0
+
+task.spawn(function()
+	while state.alive do
+		if state.reb then
+			local remotes = RS:FindFirstChild("rEvents")
+			local r = remotes and remotes:FindFirstChild("rebirthRemote")
+			if r then
+				for _ = 1, REBIRTH_PER_FRAME do
+					if rebActive >= REBIRTH_MAX_ACTIVE then break end
+					rebActive = rebActive + 1
+					task.spawn(function()
+						pcall(function()
+							r:InvokeServer("rebirthRequest")
+						end)
+						rebActive = rebActive - 1
+					end)
+				end
+			end
+			task.wait(REBIRTH_DELAY)
+		else
+			rebActive = 0
+			task.wait(0.25)
+		end
+	end
+end)
+
+task.spawn(function()
+	while state.alive do
+		local _, _, root = getBody()
+		updateGains()
+		updateStatus()
+		if rockLabel then
+			rockLabel.Text = ""
+		end
+		if rockLabel and state.autoRock then
+			local need, have = selectedNeed(), lp:FindFirstChild("Durability")
+			if not firetouchinterest then
+				rockLabel.Text = "Auto Rock: not supported here"
+			elseif need and have and have.Value < need then
+				rockLabel.Text = "Need more durability: " .. short(need)
+			elseif #rockTargets == 0 then
+				rockLabel.Text = "Auto Rock: rock not loaded"
+			else
+				rockLabel.Text = "Auto Rock: hitting"
+			end
+		end
+		if bossLabel then
+			bossLabel.Text = "Target: " .. (bossTarget and "boss found" or (state.boss and "waiting for boss" or "none"))
+		end
+		if akLabel then
+			akLabel.Text = akCurrent and ("Hitting: " .. akCurrent.DisplayName) or (state.ak and "Waiting for players" or "")
+		end
+		if akKarmaBtn then
+			akKarmaBtn.Text = akKarmaText()
+		end
+		if bossDmgLabel then
+			bossDmgLabel.Text = "Your damage: " .. short(bossDmg.mine) .. (bossDmg.method == "est" and " (est.)" or "")
+		end
+		if bossSrcLabel then
+			if bossDmg.method == "stat" then
+				bossSrcLabel.Text = "Source: " .. bossDmg.mineLabel
+			elseif bossDmg.method == "est" then
+				bossSrcLabel.Text = "Source: estimate, shared with players near the boss"
+			else
+				bossSrcLabel.Text = "Source: waiting for a boss"
+			end
+		end
+		if bossHpLabel then
+			if not bossDmg.boss then
+				bossHpLabel.Text = "Boss health: no boss found"
+			elseif bossDmg.cur then
+				bossHpLabel.Text = "Boss health: " .. short(bossDmg.cur) .. (bossDmg.max and (" / " .. short(bossDmg.max)) or "")
+			else
+				bossHpLabel.Text = "Boss health: can't read it"
+			end
+		end
+		task.wait(0.5)
+	end
+end)
+
+-- ===== Walk on Water: one big invisible floor just under the water that follows you =====
+local waterPart
+table.insert(conns, RunService.Heartbeat:Connect(function()
+	if not state.walkWater then
+		if waterPart then
+			waterPart:Destroy()
+			waterPart = nil
+		end
+		return
+	end
+	if not waterPart or not waterPart.Parent then
+		waterPart = make("Part", {
+			Name = "AzanWaterWalk",
+			Size = Vector3.new(2048, 1, 2048),
+			Position = Vector3.new(0, -9.5, 0),
+			Anchored = true,
+			Transparency = 1,
+			CanCollide = true,
+		}, workspace)
+	end
+	local _, _, root = getBody()
+	if root then
+		waterPart.Position = Vector3.new(root.Position.X, -9.5, root.Position.Z)
+	end
+end))
+
+-- ===== Pets tab: data + background workers =====
+local pets = {
+	ui = {},
+	crystal = nil, crystalAmount = 1,
+	sellSettings = {}, sellDirty = {}, sellRetryAt = {},
+	petList = {}, auraList = {},
+	selBuyPets = {}, buyPetAmount = 1,
+	selAuras = {}, buyAuraAmount = 1,
+	selEvolve = {}, evolveAmount = 1,
+	tradePlayers = {}, tradePets = {},
+}
+
+local function gameFolder(...)
+	local node = RS
+	for _, name in ipairs({ ... }) do
+		node = node and node:FindFirstChild(name)
+	end
+	return node
+end
+
+local function crystalCatalog() return gameFolder("shared", "catalogs", "crystalChances") end
+local function crystalRemote() return gameFolder("rEvents", "openCrystalRemote") end
+local function shopFolder() return gameFolder("shared", "runtime", "cPetShopFolder") end
+local function shopRemote() return gameFolder("rEvents", "cPetShopRemote") end
+
+local function summarize(set, emptyText, nameOf)
+	local names = {}
+	for k in pairs(set) do
+		names[#names + 1] = nameOf and nameOf(k) or k
+	end
+	table.sort(names)
+	if #names == 0 then return emptyText end
+	if #names <= 2 then return table.concat(names, ", ") end
+	return #names .. " selected"
+end
+
+local function toggleIn(set, value)
+	set[value] = (not set[value]) or nil
+end
+
+local function playerName(username)
+	local p = Players:FindFirstChild(username)
+	return p and p.DisplayName or username
+end
+
+local function loadShopLists()
+	pets.petList, pets.auraList = {}, {}
+	local folder = shopFolder()
+	if folder then
+		for _, item in ipairs(folder:GetChildren()) do
+			if item:GetAttribute("IsPowerUp") == true then
+				table.insert(pets.auraList, item.Name)
+			else
+				table.insert(pets.petList, item.Name)
+			end
+		end
+	end
+	table.sort(pets.petList)
+	table.sort(pets.auraList)
+end
+
+local function crystalNames()
+	local names = {}
+	local cat = crystalCatalog()
+	if cat then
+		for _, f in ipairs(cat:GetChildren()) do
+			names[#names + 1] = f.Name
+		end
+	end
+	table.sort(names, function(a, b) return a:lower() < b:lower() end)
+	return names
+end
+
+-- the pets / auras a crystal can give, and which of them the game lets you auto sell
+local function crystalEntries(name)
+	local entries, rarest = {}, math.huge
+	local cat = crystalCatalog()
+	local folder = cat and name and cat:FindFirstChild(name)
+	if not folder then return entries end
+	for _, item in ipairs(folder:GetChildren()) do
+		local object = item:IsA("ObjectValue") and item.Value
+		local itemName = item:GetAttribute("ItemName") or (object and object.Name)
+		local kind = item:GetAttribute("ItemKind")
+		local chance = item:FindFirstChild("chanceValue")
+		if type(itemName) == "string" and (kind == "Pet" or kind == "Aura") then
+			local entry = {
+				Name = itemName, Kind = kind, Chance = chance and chance.Value or 0,
+				Eligible = item:GetAttribute("AutoSellEligible") == true,
+				Protected = item:GetAttribute("AutoSellProtected") == true,
+			}
+			table.insert(entries, entry)
+			if kind == "Pet" then rarest = math.min(rarest, entry.Chance) end
+		end
+	end
+	for _, entry in ipairs(entries) do
+		if entry.Kind == "Pet" and entry.Chance == rarest then entry.Protected = true end
+	end
+	table.sort(entries, function(a, b) return a.Name:lower() < b.Name:lower() end)
+	return entries
+end
+
+function pets.setHatchStatus(text)
+	local l = pets.ui.hatchLabel
+	if l and l.Parent then l.Text = text end
+end
+
+function pets.setSellStatus(text)
+	local l = pets.ui.sellLabel
+	if l and l.Parent then l.Text = text end
+end
+
+local function sellNormalize(name, value)
+	value = type(value) == "table" and value or {}
+	local result = { Enabled = value.Enabled == true, Pets = {}, Auras = {} }
+	for _, entry in ipairs(crystalEntries(name)) do
+		local key = entry.Kind == "Pet" and "Pets" or "Auras"
+		if entry.Eligible and not entry.Protected and type(value[key]) == "table" and value[key][entry.Name] == true then
+			result[key][entry.Name] = true
+		end
+	end
+	return result
+end
+
+local function sellGet(name)
+	if not pets.sellSettings[name] then
+		local ok, setting = pcall(function()
+			return require(RS.packages.ReplicatorClient).get("Data"):TryIndex({ "crystalAutoSell", name })
+		end)
+		pets.sellSettings[name] = sellNormalize(name, ok and setting or nil)
+	end
+	return pets.sellSettings[name]
+end
+
+local function sellMark(name)
+	pets.sellDirty[name] = (pets.sellDirty[name] or 0) + 1
+	pets.sellRetryAt[name] = 0
+	pets.setSellStatus("Auto Sell: Saving")
+end
+
+local function sellSave(name)
+	local remote = crystalRemote()
+	if not remote then return end
+	local revision = pets.sellDirty[name]
+	local setting = sellNormalize(name, sellGet(name))
+	local ok, result = pcall(function()
+		return remote:InvokeServer("saveAutoSell", name, setting)
+	end)
+	if not state.alive then return end
+	if ok and type(result) == "table" and result.Ok == true and type(result.Setting) == "table" then
+		if pets.sellDirty[name] == revision then
+			pets.sellSettings[name] = sellNormalize(name, result.Setting)
+			pets.sellDirty[name] = nil
+			if pets.crystal == name and pets.ui.renderSell then pets.ui.renderSell() end
+		end
+	else
+		pets.sellRetryAt[name] = os.clock() + 5
+		if pets.crystal == name then pets.setSellStatus("Auto Sell: Save failed, retrying") end
+	end
+end
+
+local function hatchCrystal(name, amount)
+	local remote = crystalRemote()
+	if not remote then return false, "Crystal remote not found" end
+	if amount > 1 then
+		local okF, enabled = pcall(function()
+			return require(RS.shared.modules.GlobalFunctions).isBulkCrystalOpenEnabled()
+		end)
+		if not okF or not enabled then return false, "Bulk hatch is unavailable" end
+		local result = remote:InvokeServer("openCrystalBulk", name, amount)
+		if type(result) ~= "table" then return false, "No hatch result" end
+		return type(result.Results) == "table" and #result.Results > 0, result.StopReason
+	end
+	local item, rarity, image, _, _, _, reason = remote:InvokeServer("openCrystal", name)
+	return item ~= nil and rarity ~= nil and image ~= nil, reason
+end
+
+-- Auto Hatch + saving the auto sell settings
+task.spawn(function()
+	while state.alive do
+		for name in pairs(pets.sellDirty) do
+			if os.clock() >= (pets.sellRetryAt[name] or 0) then sellSave(name) end
+		end
+		if state.hatch then
+			local name, amount = pets.crystal, pets.crystalAmount
+			if not name then
+				pets.setHatchStatus("Hatch: Select a crystal")
+			elseif pets.sellDirty[name] then
+				pets.setHatchStatus("Hatch: Waiting for auto-sell settings")
+			else
+				local ok, opened, reason = pcall(hatchCrystal, name, amount)
+				if state.hatch and pets.crystal == name then
+					if ok and opened then
+						pets.setHatchStatus("Hatch: " .. name .. " | " .. amount .. "x")
+					else
+						pets.setHatchStatus("Hatch: Waiting | " .. tostring(ok and (reason or "Check currency, capacity and crystal access") or opened))
+					end
+				end
+			end
+		end
+		task.wait(1)
+	end
+end)
+
+-- Buy Pet / Buy Aura
+local buyActive = 0
+local function buyItems(names, amount)
+	local folder, remote = shopFolder(), shopRemote()
+	if not (folder and remote) then return end
+	for name in pairs(names) do
+		local item = folder:FindFirstChild(name)
+		if item then
+			for _ = 1, amount do
+				if buyActive >= BUY_MAX_ACTIVE then return end
+				buyActive = buyActive + 1
+				task.spawn(function()
+					pcall(function() remote:InvokeServer(item) end)
+					buyActive = buyActive - 1
+				end)
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	while state.alive do
+		if state.buyPet then buyItems(pets.selBuyPets, pets.buyPetAmount) end
+		if state.buyAura then buyItems(pets.selAuras, pets.buyAuraAmount) end
+		task.wait(0.1)
+	end
+end)
+
+-- Auto Evolve
+task.spawn(function()
+	while state.alive do
+		if state.evolve then
+			local ev = gameFolder("rEvents", "petEvolveEvent")
+			if ev then
+				for name in pairs(pets.selEvolve) do
+					for _ = 1, pets.evolveAmount do
+						ev:FireServer("evolvePet", name)
+					end
+				end
+			end
+			task.wait(0.5)
+		else
+			task.wait(0.25)
+		end
+	end
+end)
+
+-- Auto Spin (Fortune Wheel)
+task.spawn(function()
+	while state.alive do
+		if state.autoSpin then
+			local remote = gameFolder("rEvents", "openFortuneWheelRemote")
+			local chances = gameFolder("shared", "catalogs", "fortuneWheelChances", "Fortune Wheel")
+			if remote and chances then
+				pcall(function()
+					remote:InvokeServer("openFortuneWheel", chances)
+				end)
+			end
+			task.wait(1)   -- seconds between spins; change this number to spin faster or slower
+		else
+			task.wait(0.25)
+		end
+	end
+end)
+
+-- Auto Trade
+task.spawn(function()
+	while state.alive do
+		if state.trade and next(pets.tradePlayers) and next(pets.tradePets) then
+			local ev = gameFolder("rEvents", "tradingEvent")
+			local folder = lp:FindFirstChild("petsFolder")
+			local unique = folder and folder:FindFirstChild("Unique")
+			if ev and unique then
+				for username in pairs(pets.tradePlayers) do
+					if not (state.alive and state.trade) then break end
+					local target = Players:FindFirstChild(username)
+					if target then
+						ev:FireServer("sendTradeRequest", target)
+						task.wait(0.5)
+						local offered, used = 0, {}
+						repeat
+							local added = false
+							for petName in pairs(pets.tradePets) do
+								for _, pet in ipairs(unique:GetChildren()) do
+									if pet.Name == petName and not used[pet] then
+										ev:FireServer("offerItem", pet)
+										used[pet] = true
+										offered = offered + 1
+										added = true
+										task.wait(0.01)
+										break
+									end
+								end
+								if not (state.alive and state.trade) or offered >= 6 then break end
+							end
+						until not (state.alive and state.trade) or offered >= 6 or not added
+						task.wait(0.05)
+						if state.alive and state.trade then
+							ev:FireServer("acceptTrade")
+							task.wait(2)
+						end
+					end
+				end
+			end
+		end
+		task.wait(2)
+	end
+end)
+
+local serverTools = { tried = {} }
+local ele = {
+	conns = {}, guard = 0, closing = false, busy = false,
+	URL = "https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/libraries/eleriumv2/eleriumv2.luau",
+}
+
+-- Universal tab data (filled in further down)
+local uni = {
+	ui = {},
+	on = {},            -- change handlers by state key (so the keybinds can use them too)
+	conns = {},
+	esp = {},
+	emote = "Wave", track = nil,
+	target = nil, spectating = false,
+	tool = nil,
+	lightOld = nil, zoomOld = nil,
+	defaultFov = (workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView) or 70,
+	fovChanged = false,
+}
+
+-- Floating buttons data (the code for it is further down)
+local pins = { conns = {}, buttons = {}, views = {} }
+
+local gui = make("ScreenGui", {
+	Name = "Azan ML hub",
+	DisplayOrder = 50,
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, guiParent())
+
+env.AzanMLStop = function()
+	state.alive = false
+	for _, c in ipairs(conns) do
+		c:Disconnect()
+	end
+	for _, c in ipairs(hubConns) do
+		c:Disconnect()
+	end
+	for _, c in ipairs(pins.conns) do
+		c:Disconnect()
+	end
+	pcall(function()
+		local _, _, root = getBody()
+		local bv = root and root:FindFirstChild("AzanAntiKnockback")
+		if bv then bv:Destroy() end
+	end)
+	pcall(setAntiLag, false)
+	if uni.stop then pcall(uni.stop) end
+	if ele.destroy then pcall(ele.destroy) end
+	pcall(function()
+		if waterPart then
+			waterPart:Destroy()
+			waterPart = nil
+		end
+	end)
+	pcall(leaveBoss)
+	pcall(leaveAK)
+	pcall(restoreFling)
+	pcall(restoreNoclip)
+	pcall(restoreWalk)
+	pcall(restoreJump)
+	pcall(stopFly)
+	if gui then gui:Destroy() end
+	env.AzanMLStop = nil
+end
+
+local toggleViews = {}
+local toggleSetters = {}   -- key -> function(on), used by the floating buttons
+
+-- Every toggle that can get a floating button (key in `state`, name shown on the button)
+local PIN_LIST = {
+	{ "rep", "Fast Rep" }, { "reb", "Auto Rebirth" }, { "punch", "Auto Punch" },
+	{ "autoRock", "Auto Rock" }, { "antiKb", "Anti Knockback" }, { "boss", "Kill Boss" },
+	{ "ak", "Auto Kill" }, { "antiFling", "Anti Fling" }, { "walk", "Walk Speed" },
+	{ "jump", "Jump Power" }, { "fly", "Fly" }, { "infJump", "Infinite Jump" },
+	{ "walkWater", "Walk on Water" }, { "antiAfk", "Anti AFK" }, { "antiLag", "Anti-Lag" },
+	{ "hatch", "Auto Hatch" }, { "autoSell", "Auto Sell" }, { "buyPet", "Buy Pet" },
+	{ "buyAura", "Buy Aura" }, { "evolve", "Auto Evolve" }, { "autoSpin", "Auto Spin" },
+	{ "trade", "Auto Trade" }, { "noclip", "Noclip" }, { "shiftLock", "Shift Lock" },
+	{ "clickTp", "Click TP" }, { "zoom", "Infinite Zoom" }, { "fullbright", "Fullbright" },
+	{ "esp", "Player ESP" },
+}
+local PIN_NAME = {}
+for _, item in ipairs(PIN_LIST) do PIN_NAME[item[1]] = item[2] end
+
+local PIN_GOLD = Color3.fromRGB(196, 146, 40)
+
+local function addToggle(parent, text, y, key, onChange, canTurnOn)
+	local b = button(parent, text .. ": OFF", UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 34))
+	b.TextSize = 18
+	local function refresh()
+		b.Text = text .. (state[key] and ": ON" or ": OFF")
+		b.BackgroundColor3 = state[key] and ON_COL or OFF_COL
+	end
+	toggleViews[key] = toggleViews[key] or {}
+	table.insert(toggleViews[key], refresh)
+	refresh()
+	local function set(on)
+		if on and canTurnOn then
+			local ok, why = canTurnOn()
+			if not ok then
+				b.Text = why
+				task.delay(1.2, refresh)
+				return
+			end
+		end
+		state[key] = on and true or false
+		for _, f in ipairs(toggleViews[key]) do f() end
+		if onChange then onChange(state[key]) end
+	end
+	toggleSetters[key] = set
+	b.MouseButton1Click:Connect(function()
+		set(not state[key])
+	end)
+
+	-- small Pin button on the right side of the toggle: pins / unpins its floating button
+	if PIN_NAME[key] then
+		local pin = make("TextButton", {
+			Name = "PinBtn",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -4, 0.5, 0),
+			Size = UDim2.new(0, 48, 0, 26),
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			TextScaled = true,
+			Font = Enum.Font.SourceSansBold,
+			TextColor3 = Color3.new(1, 1, 1),
+			Text = "Pin",
+		}, b)
+		make("UICorner", { CornerRadius = UDim.new(0, 4) }, pin)
+		make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 8 }, pin)
+		local function paintPin()
+			local on = config.pins[key] == true
+			pin.Text = on and "Unpin" or "Pin"
+			pin.BackgroundColor3 = on and PIN_GOLD or Color3.fromRGB(10, 12, 22)
+			pin.BackgroundTransparency = on and 0 or 0.25
+		end
+		paintPin()
+		table.insert(pins.views, { btn = pin, paint = paintPin })
+		pin.MouseButton1Click:Connect(function()
+			config.pins[key] = (not config.pins[key]) or nil
+			if config.pins[key] then config.pinsOn = true end
+			saveConfig()
+			pins.rebuild()
+		end)
+	end
+
+	return set, b
+end
+
+-- redraws every button of a toggle (without firing its onChange)
+local function refreshToggle(key)
+	if toggleViews[key] then
+		for _, f in ipairs(toggleViews[key]) do f() end
+	end
+end
+
+local function speedRow(parent, y, key, minV, maxV, step)
+	local minusB = button(parent, "-", UDim2.new(0, 0, 0, y), UDim2.new(0, 40, 0, 30))
+	local plusB  = button(parent, "+", UDim2.new(1, -40, 0, y), UDim2.new(0, 40, 0, 30))
+	local value = label(parent, tostring(state[key]), UDim2.new(0, 48, 0, y), UDim2.new(1, -96, 0, 30), 22, Color3.new(1, 1, 1), Enum.TextXAlignment.Center)
+	value.Font = Enum.Font.SourceSansBold
+	local function set(n)
+		state[key] = math.clamp(n, minV, maxV)
+		value.Text = tostring(state[key])
+	end
+	bindStep(minusB, function() set(state[key] - step) end)
+	bindStep(plusB, function() set(state[key] + step) end)
+end
+
+-- ===== Floating buttons =====
+-- Every toggle has a "Pin" button. Pinned toggles also get their own draggable on-screen
+-- button, so you don't have to open the hub. Settings > "Floating buttons..." has the full list.
+function pins.say(key, text, secs)
+	pins.msg = { key = key, text = text, untilT = os.clock() + secs }
+end
+
+-- redraws the Pin / Unpin buttons that sit inside the toggles
+function pins.paintViews()
+	for i = #pins.views, 1, -1 do
+		local v = pins.views[i]
+		if v.btn.Parent then
+			v.paint()
+		else
+			table.remove(pins.views, i)
+		end
+	end
+end
+
+-- keeps the floating buttons showing the real ON / OFF state
+function pins.paint()
+	for key, b in pairs(pins.buttons) do
+		if b.Parent then
+			if pins.msg and pins.msg.key == key and os.clock() < pins.msg.untilT then
+				b.Text = pins.msg.text
+				b.BackgroundColor3 = Color3.fromRGB(140, 45, 60)
+			else
+				b.Text = (PIN_NAME[key] or key) .. (state[key] and ": ON" or ": OFF")
+				b.BackgroundColor3 = state[key] and ON_COL or OFF_COL
+			end
+		end
+	end
+end
+
+function pins.press(key)
+	local want = not state[key]
+	if key == "reb" and want then
+		-- Auto Rebirth resets strength: needs two taps within 3 seconds
+		if pins.armedAt and os.clock() - pins.armedAt < 3 then
+			pins.armedAt = nil
+			state.reb = true
+			refreshToggle("reb")
+		else
+			pins.armedAt = os.clock()
+			pins.say(key, "Tap again to confirm", 3)
+		end
+	else
+		local set = toggleSetters[key]
+		if set then
+			set(want)
+		else
+			state[key] = want
+			refreshToggle(key)
+		end
+		if state[key] ~= want then
+			pins.say(key, "Can't turn on yet", 1.5)
+		end
+	end
+	pins.paint()
+end
+
+function pins.rebuild()
+	pins.paintViews()
+	for _, c in ipairs(pins.conns) do c:Disconnect() end
+	pins.conns = {}
+	for _, b in pairs(pins.buttons) do b:Destroy() end
+	pins.buttons = {}
+	if not config.pinsOn then return end
+
+	local i = 0
+	for _, item in ipairs(PIN_LIST) do
+		local key = item[1]
+		if config.pins[key] then
+			i = i + 1
+			local saved = config.pinPos[key]
+			-- default spot: columns of 6 on the left side of the screen
+			local pos = saved and UDim2.new(0, saved[1], 0, saved[2])
+				or UDim2.new(0, 70 + math.floor((i - 1) / 6) * 160, 0, 60 + ((i - 1) % 6) * 38)
+			local b = button(gui, item[2] .. ": OFF", pos, UDim2.new(0, 150, 0, 32))
+			b.ZIndex = 40
+			b.TextScaled = true
+			make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 8 }, b)
+			local info = makeDraggable(b, b, pins.conns)
+			b.MouseButton1Click:Connect(function()
+				if info.moved then
+					-- it was dragged, not tapped: remember the new spot
+					local p = b.Position
+					config.pinPos[key] = { p.X.Offset, p.Y.Offset }
+					saveConfig()
+					return
+				end
+				pins.press(key)
+			end)
+			pins.buttons[key] = b
+		end
+	end
+	pins.paint()
+end
+
+-- the full list window (Settings > "Floating buttons...")
+function pins.openPanel()
+	if pins.panel and pins.panel.Parent then
+		pins.panel:Destroy()
+		pins.panel = nil
+		return
+	end
+	local box = make("Frame", {
+		Name = "FloatingButtons",
+		Size = UDim2.new(0, 300, 0, 360),
+		Position = UDim2.new(0.5, -150, 0.5, -180),
+		BorderSizePixel = 0,
+		ZIndex = 60,
+	}, gui)
+	pins.panel = box
+	cosmicPanel(box, 20)
+
+	local panelConns = {}
+	box.Destroying:Connect(function()
+		for _, c in ipairs(panelConns) do c:Disconnect() end
+	end)
+
+	local title = label(box, "Floating buttons", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 30), 19, TEXT, Enum.TextXAlignment.Center)
+	title.Font = Enum.Font.SourceSansBold
+	makeDraggable(title, box, panelConns)
+
+	local close = button(box, "X", UDim2.new(1, -30, 0, 3), UDim2.new(0, 24, 0, 24))
+	close.TextSize = 16
+	close.MouseButton1Click:Connect(function()
+		box:Destroy()
+		pins.panel = nil
+	end)
+
+	local rows = {}
+	local function paintRows()
+		for key, r in pairs(rows) do
+			local on = config.pins[key] == true
+			r.Text = (on and "[x] " or "[ ] ") .. PIN_NAME[key]
+			r.BackgroundColor3 = on and ON_COL or OFF_COL
+		end
+	end
+
+	local master = button(box, "", UDim2.new(0, 10, 0, 36), UDim2.new(1, -20, 0, 30))
+	master.TextSize = 17
+	local function paintMaster()
+		master.Text = "Show floating buttons: " .. (config.pinsOn and "ON" or "OFF")
+		master.BackgroundColor3 = config.pinsOn and ON_COL or OFF_COL
+	end
+	master.MouseButton1Click:Connect(function()
+		config.pinsOn = not config.pinsOn
+		saveConfig()
+		pins.rebuild()
+		paintMaster()
+	end)
+
+	local allB = button(box, "Pin all", UDim2.new(0, 10, 0, 70), UDim2.new(0.5, -15, 0, 28))
+	local noneB = button(box, "Clear all", UDim2.new(0.5, 5, 0, 70), UDim2.new(0.5, -15, 0, 28))
+	allB.TextSize, noneB.TextSize = 17, 17
+	allB.MouseButton1Click:Connect(function()
+		for _, item in ipairs(PIN_LIST) do config.pins[item[1]] = true end
+		config.pinsOn = true
+		saveConfig()
+		pins.rebuild()
+		paintRows()
+		paintMaster()
+	end)
+	noneB.MouseButton1Click:Connect(function()
+		config.pins = {}
+		saveConfig()
+		pins.rebuild()
+		paintRows()
+	end)
+
+	label(box, "Tap an item to pin it. Drag pins to move.", UDim2.new(0, 12, 0, 102), UDim2.new(1, -24, 0, 16), 15, GREY).TextTruncate = Enum.TextTruncate.AtEnd
+
+	local list = make("ScrollingFrame", {
+		Position = UDim2.new(0, 10, 0, 124),
+		Size = UDim2.new(1, -20, 1, -134),
+		BackgroundColor3 = theme.input,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, box)
+	make("UIStroke", { Color = theme.line, Thickness = 1 }, list)
+	make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+	for index, item in ipairs(PIN_LIST) do
+		local key = item[1]
+		local r = button(list, "", UDim2.new(), UDim2.new(1, -6, 0, 26))
+		r.LayoutOrder = index
+		r.TextSize = 16
+		r.MouseButton1Click:Connect(function()
+			config.pins[key] = (not config.pins[key]) or nil
+			if config.pins[key] then config.pinsOn = true end
+			saveConfig()
+			pins.rebuild()
+			paintRows()
+			paintMaster()
+		end)
+		rows[key] = r
+	end
+	paintMaster()
+	paintRows()
+end
+
+task.spawn(function()
+	while state.alive do
+		pins.paint()
+		task.wait(0.2)
+	end
+end)
+
+-- ===== Universal tab: features that work in any game =====
+local EMOTE_IDS = {
+	R15 = { Wave = 507770239, Point = 507770453, Dance = 507771019, Dance2 = 507776043,
+	        Dance3 = 507777268, Laugh = 507770818, Cheer = 507770677 },
+	R6  = { Wave = 128777973, Point = 128853357, Dance = 182435998, Dance2 = 182436842,
+	        Dance3 = 182436935, Laugh = 129423131, Cheer = 129423030 },
+}
+local EMOTE_NAMES = { "Wave", "Point", "Dance", "Dance2", "Dance3", "Laugh", "Cheer" }
+
+function uni.setStatus(text)
+	local l = uni.ui.status
+	if l and l.Parent then l.Text = text end
+end
+
+-- loads an admin script from the first link that works
+function uni.load(name, urls)
+	uni.setStatus(name .. ": loading...")
+	task.spawn(function()
+		local ok, err = false, nil
+		for _, url in ipairs(urls) do
+			ok, err = pcall(function()
+				loadstring(game:HttpGet(url))()
+			end)
+			if ok then break end
+		end
+		if not ok then warn("[Azan ML hub] " .. name .. ": " .. tostring(err)) end
+		uni.setStatus(name .. (ok and ": loaded" or ": failed to load"))
+	end)
+end
+
+-- Noclip / Shift Lock keybinds: flips a toggle the same way the button does
+function uni.flip(key)
+	local on = not state[key]
+	state[key] = on
+	refreshToggle(key)
+	if uni.on[key] then uni.on[key](on) end
+end
+
+table.insert(uni.conns, UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == NOCLIP_KEY then
+		uni.flip("noclip")
+	elseif input.KeyCode == SHIFTLOCK_KEY then
+		uni.flip("shiftLock")
+	end
+end))
+
+-- Shift Lock: camera over your shoulder, character always faces where the camera looks
+function uni.applyShiftLock(on)
+	pcall(function() RunService:UnbindFromRenderStep("AzanShiftLock") end)
+	local _, hum = getBody()
+	if on then
+		RunService:BindToRenderStep("AzanShiftLock", Enum.RenderPriority.Camera.Value + 1, function()
+			local _, h, root = getBody()
+			if not (h and root) or h.Health <= 0 or state.ak or state.boss then return end
+			if UIS:GetFocusedTextBox() then return end
+			UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
+			h.AutoRotate = false
+			h.CameraOffset = Vector3.new(1.75, 0, 0)
+			local look = workspace.CurrentCamera.CFrame.LookVector
+			root.CFrame = CFrame.new(root.Position, root.Position + Vector3.new(look.X, 0, look.Z))
+		end)
+	else
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
+		if hum then
+			hum.AutoRotate = true
+			hum.CameraOffset = Vector3.new()
+		end
+	end
+end
+uni.on.shiftLock = uni.applyShiftLock
+
+-- Emotes
+function uni.stopEmote()
+	if uni.track then
+		pcall(function() uni.track:Stop() end)
+		uni.track = nil
+	end
+end
+
+function uni.playEmote(name)
+	uni.stopEmote()
+	local _, hum = getBody()
+	if not hum or hum.Health <= 0 then return end
+	local set = (hum.RigType == Enum.HumanoidRigType.R15) and EMOTE_IDS.R15 or EMOTE_IDS.R6
+	local id = set[name]
+	if not id then return end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = "rbxassetid://" .. id
+	local animator = hum:FindFirstChildOfClass("Animator") or hum
+	local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
+	anim:Destroy()
+	if ok and track then
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = true
+		track:Play()
+		uni.track = track
+	end
+end
+
+-- Players: teleport / spectate
+function uni.targetPlayer()
+	return uni.target and Players:FindFirstChild(uni.target)
+end
+
+function uni.tpToTarget()
+	local p = uni.targetPlayer()
+	local _, _, root = getBody()
+	local tr = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+	if root and tr then
+		root.CFrame = tr.CFrame * CFrame.new(0, 0, 3)
+	else
+		uni.setStatus("Players: pick a player first")
+	end
+end
+
+function uni.stopSpectate()
+	uni.spectating = false
+	local _, hum = getBody()
+	local cam = workspace.CurrentCamera
+	if cam and hum then cam.CameraSubject = hum end
+end
+
+function uni.spectate()
+	local p = uni.targetPlayer()
+	local hum = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		workspace.CurrentCamera.CameraSubject = hum
+		uni.spectating = true
+	else
+		uni.setStatus("Players: pick a player first")
+	end
+end
+
+-- Click TP: a tool in your backpack, equip it and tap / click to teleport there
+function uni.updateClickTp()
+	if not state.clickTp then
+		if uni.tool then
+			uni.tool:Destroy()
+			uni.tool = nil
+		end
+		return
+	end
+	if uni.tool and uni.tool.Parent then return end
+	pcall(function()
+		local tool = Instance.new("Tool")
+		tool.Name = "Click TP"
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		tool.Activated:Connect(function()
+			local _, _, root = getBody()
+			local hit = lp:GetMouse().Hit
+			if root and hit then
+				root.CFrame = CFrame.new(hit.Position + Vector3.new(0, 3, 0))
+			end
+		end)
+		tool.Parent = lp.Backpack
+		uni.tool = tool
+	end)
+end
+
+function uni.espClear()
+	for _, h in pairs(uni.esp) do
+		pcall(function() h:Destroy() end)
+	end
+	uni.esp = {}
+end
+
+-- per-frame jobs: Fullbright, Infinite Zoom, stop an emote when you walk
+table.insert(uni.conns, RunService.Heartbeat:Connect(function()
+	if state.fullbright then
+		if not uni.lightOld then
+			uni.lightOld = {
+				Brightness = Lighting.Brightness, Ambient = Lighting.Ambient,
+				OutdoorAmbient = Lighting.OutdoorAmbient, FogEnd = Lighting.FogEnd,
+			}
+		end
+		Lighting.Brightness = 2
+		Lighting.Ambient = Color3.fromRGB(178, 178, 178)
+		Lighting.OutdoorAmbient = Color3.fromRGB(178, 178, 178)
+		Lighting.FogEnd = 1e5
+	elseif uni.lightOld then
+		for prop, value in pairs(uni.lightOld) do
+			pcall(function() Lighting[prop] = value end)
+		end
+		uni.lightOld = nil
+	end
+
+	if state.zoom then
+		if not uni.zoomOld then
+			uni.zoomOld = { max = lp.CameraMaxZoomDistance, min = lp.CameraMinZoomDistance }
+		end
+		lp.CameraMaxZoomDistance = 1e5
+		lp.CameraMinZoomDistance = 0.5
+	elseif uni.zoomOld then
+		lp.CameraMaxZoomDistance = uni.zoomOld.max
+		lp.CameraMinZoomDistance = uni.zoomOld.min
+		uni.zoomOld = nil
+	end
+
+	if uni.track then
+		local _, hum = getBody()
+		if not hum or hum.Health <= 0 or hum.MoveDirection.Magnitude > 0 then
+			uni.stopEmote()
+		end
+	end
+end))
+
+-- slower jobs (twice a second): Player ESP and the Click TP tool
+task.spawn(function()
+	while state.alive do
+		if state.esp then
+			for _, p in ipairs(Players:GetPlayers()) do
+				local char = (p ~= lp) and p.Character
+				local h = uni.esp[p]
+				if char then
+					if not (h and h.Parent and h.Adornee == char) then
+						if h then h:Destroy() end
+						h = Instance.new("Highlight")
+						h.Name = "AzanESP"
+						h.FillColor = Color3.fromRGB(205, 60, 80)
+						h.OutlineColor = Color3.new(1, 1, 1)
+						h.FillTransparency = 0.6
+						h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						h.Adornee = char
+						h.Parent = char
+						uni.esp[p] = h
+					end
+				elseif h then
+					h:Destroy()
+					uni.esp[p] = nil
+				end
+			end
+			for p, h in pairs(uni.esp) do
+				if not p.Parent then
+					h:Destroy()
+					uni.esp[p] = nil
+				end
+			end
+		elseif next(uni.esp) then
+			uni.espClear()
+		end
+		uni.updateClickTp()
+		task.wait(0.5)
+	end
+end)
+
+-- puts everything back (used when the hub is unloaded)
+function uni.stop()
+	for _, c in ipairs(uni.conns) do c:Disconnect() end
+	uni.conns = {}
+	pcall(uni.applyShiftLock, false)
+	pcall(uni.stopEmote)
+	pcall(uni.stopSpectate)
+	pcall(uni.espClear)
+	if uni.tool then pcall(function() uni.tool:Destroy() end) uni.tool = nil end
+	if uni.lightOld then
+		for prop, value in pairs(uni.lightOld) do
+			pcall(function() Lighting[prop] = value end)
+		end
+		uni.lightOld = nil
+	end
+	if uni.zoomOld then
+		pcall(function()
+			lp.CameraMaxZoomDistance = uni.zoomOld.max
+			lp.CameraMinZoomDistance = uni.zoomOld.min
+		end)
+		uni.zoomOld = nil
+	end
+	if uni.fovChanged and workspace.CurrentCamera then
+		workspace.CurrentCamera.FieldOfView = uni.defaultFov
+	end
+end
+
+-- the tab's content. `ui` draws it, so the normal hub and the Elerium UI share this code
+function uni.buildContent(ui)
+	local section, note, tog, btn = ui.section, ui.note, ui.toggle, ui.button
+	local function toOptions(list)
+		local opts = {}
+		for _, name in ipairs(list) do
+			opts[#opts + 1] = { text = name, value = name }
+		end
+		return opts
+	end
+
+	section("Admin scripts:")
+	btn("Infinite Yield", function() uni.load("Infinite Yield", { IY_URL }) end)
+	btn("Nameless Admin", function() uni.load("Nameless Admin", NA_URLS) end)
+	uni.ui.status = note("Admin scripts: nothing loaded yet")
+
+	section("Movement:")
+	tog("Noclip (" .. NOCLIP_KEY.Name .. ")", "noclip")
+	tog("Shift Lock (" .. SHIFTLOCK_KEY.Name .. ")", "shiftLock", uni.on.shiftLock)
+	tog("Click TP tool", "clickTp")
+	note("Click TP: equip the tool, then click / tap.")
+
+	section("Camera / visuals:")
+	tog("Infinite Zoom", "zoom")
+	tog("Fullbright", "fullbright")
+	tog("Player ESP", "esp")
+	ui.box("Field of view", math.floor(uni.defaultFov + 0.5), function(n)
+		local cam = workspace.CurrentCamera
+		if cam then
+			uni.fovChanged = true
+			cam.FieldOfView = math.clamp(n, 10, 120)
+		end
+	end)
+	btn("Reset field of view", function()
+		local cam = workspace.CurrentCamera
+		if cam then cam.FieldOfView = uni.defaultFov end
+	end)
+
+	section("Emotes:")
+	local emoteDD = ui.dropdown("Emote", false,
+		function(v) return uni.emote == v end,
+		function(v) uni.emote = v end,
+		function() return uni.emote end)
+	emoteDD.setOptions(toOptions(EMOTE_NAMES))
+	btn("Play emote", function() uni.playEmote(uni.emote) end)
+	btn("Stop emote", uni.stopEmote)
+
+	section("Players:")
+	local playerDD = ui.dropdown("Player", false,
+		function(v) return uni.target == v end,
+		function(v) uni.target = v end,
+		function() return uni.target and playerName(uni.target) or "None" end)
+	btn("Teleport to player", uni.tpToTarget)
+	btn("Spectate player", uni.spectate)
+	btn("Stop spectating", uni.stopSpectate)
+
+	function uni.ui.refreshPlayers()
+		local opts = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then
+				opts[#opts + 1] = { text = p.DisplayName .. " | " .. p.Name, value = p.Name }
+			end
+		end
+		playerDD.setOptions(opts)
+	end
+
+	table.insert(hubConns, Players.PlayerAdded:Connect(function()
+		task.delay(0.2, function()
+			if uni.ui.refreshPlayers then uni.ui.refreshPlayers() end
+		end)
+	end))
+	table.insert(hubConns, Players.PlayerRemoving:Connect(function(p)
+		if uni.target == p.Name then
+			uni.target = nil
+			if uni.spectating then uni.stopSpectate() end
+		end
+		task.delay(0.2, function()
+			if uni.ui.refreshPlayers then uni.ui.refreshPlayers() end
+		end)
+	end))
+
+	section("Character:")
+	btn("Reset character", function()
+		local _, hum = getBody()
+		if hum then hum.Health = 0 end
+	end)
+	btn("Sit", function()
+		local _, hum = getBody()
+		if hum then hum.Sit = true end
+	end)
+
+	uni.ui.refreshPlayers()
+end
+
+-- ===== small UI helpers for the Pets / Universal tabs (they live inside a list layout) =====
+-- multi = true keeps the list open so you can tick several items
+local function makeDropdown(parent, nextOrder, title, multi, isOn, onPick, summary)
+	local dd = { options = {} }
+	local head = button(parent, "", UDim2.new(), UDim2.new(1, -8, 0, 28))
+	head.TextSize = 16
+	head.TextTruncate = Enum.TextTruncate.AtEnd
+	head.LayoutOrder = nextOrder()
+	local list = make("ScrollingFrame", {
+		Size = UDim2.new(1, -8, 0, 100),
+		BackgroundColor3 = theme.input,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Visible = false,
+		LayoutOrder = nextOrder(),
+	}, parent)
+	make("UIStroke", { Color = theme.line, Thickness = 1 }, list)
+	make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+	function dd.render()
+		for _, c in ipairs(list:GetChildren()) do
+			if c:IsA("TextButton") then c:Destroy() end
+		end
+		for i, opt in ipairs(dd.options) do
+			local r = button(list, opt.text, UDim2.new(), UDim2.new(1, -6, 0, 26))
+			r.LayoutOrder = i
+			r.TextSize = 15
+			r.BackgroundColor3 = isOn(opt.value) and ON_COL or OFF_COL
+			r.MouseButton1Click:Connect(function()
+				onPick(opt.value)
+				if not multi then list.Visible = false end
+				dd.render()
+			end)
+		end
+		head.Text = title .. ": " .. summary() .. (list.Visible and "  ^" or "  v")
+	end
+
+	function dd.setOptions(options)
+		dd.options = options
+		dd.render()
+	end
+
+	head.MouseButton1Click:Connect(function()
+		list.Visible = not list.Visible
+		dd.render()
+	end)
+	dd.render()
+	return dd
+end
+
+-- number box (whole numbers 1-1000)
+local function makeBox(parent, nextOrder, text, default, onChange)
+	local row = make("Frame", {
+		Size = UDim2.new(1, -8, 0, 28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = nextOrder(),
+	}, parent)
+	label(row, text, UDim2.new(0, 2, 0, 0), UDim2.new(0.55, 0, 1, 0), 16)
+	local box = make("TextBox", {
+		Position = UDim2.new(0.55, 0, 0, 0),
+		Size = UDim2.new(0.45, 0, 1, 0),
+		BackgroundColor3 = INPUT,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.SourceSansBold,
+		TextSize = 18,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = tostring(default),
+	}, row)
+	make("UICorner", { CornerRadius = UDim.new(0, 4) }, box)
+	local last = default
+	box.FocusLost:Connect(function()
+		local n = tonumber(box.Text)
+		if n then last = math.clamp(math.floor(n), 1, 1000) end
+		box.Text = tostring(last)
+		onChange(last)
+	end)
+	return box
+end
+
+-- ===== Rejoin / Server Hop / Join Small Server (used by both UIs) =====
+function serverTools.find()
+	-- public servers of this game that have a free spot (not counting this one)
+	local found, cursor = {}, nil
+	for _ = 1, 3 do   -- up to 3 pages = 300 servers, smallest first
+		local url = "https://games.roblox.com/v1/games/" .. game.PlaceId
+			.. "/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"
+		if cursor then url = url .. "&cursor=" .. HttpService:UrlEncode(cursor) end
+
+		local ok, data = pcall(function()
+			return HttpService:JSONDecode(game:HttpGet(url))
+		end)
+		if not ok or type(data) ~= "table" or type(data.data) ~= "table" then
+			if #found > 0 then break end   -- keep what we already have
+			error("could not get the server list (Roblox may be rate limiting)")
+		end
+
+		for _, srv in ipairs(data.data) do
+			if type(srv.playing) == "number" and type(srv.maxPlayers) == "number"
+				and srv.playing < srv.maxPlayers
+				and srv.id ~= game.JobId and not serverTools.tried[srv.id] then
+				table.insert(found, srv)
+			end
+		end
+
+		cursor = data.nextPageCursor
+		if type(cursor) ~= "string" or #found >= 50 then break end
+	end
+	return found
+end
+
+function serverTools.join(srv)
+	serverTools.tried[srv.id] = true   -- a failed server isn't picked again
+	game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, srv.id, lp)
+end
+
+-- each action returns a message when it could not teleport, or nothing when it did
+serverTools.actions = {
+	["Rejoin"] = function()
+		local TeleportService = game:GetService("TeleportService")
+		if game.JobId == "" or #Players:GetPlayers() <= 1 then
+			-- alone: this server closes when you leave, so join the game normally
+			TeleportService:Teleport(game.PlaceId, lp)
+		else
+			TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp)
+		end
+	end,
+	["Server Hop"] = function()
+		local list = serverTools.find()
+		if #list == 0 then return "No server found" end
+		serverTools.join(list[math.random(#list)])
+	end,
+	["Join Small Server"] = function()
+		local best
+		for _, srv in ipairs(serverTools.find()) do
+			if not best or srv.playing < best.playing then best = srv end
+		end
+		if not best then return "No server found" end
+		-- your server is already as small as that one (or smaller)
+		if #Players:GetPlayers() <= best.playing then return "Already in a small one" end
+		serverTools.join(best)
+	end,
+}
+
+-- ===== Gyms tab: teleport buttons =====
+uni.GYMS = {
+	{ "Alien Gym",        CFrame.new(-1827.20, 47.32, -10570.99) },
+	{ "Zero Degrees Gym", CFrame.new(-5400, 45.52, 10622) },
+	{ "Industrial Gym",   CFrame.new(-5254.68, 58.34, 4931.85) },
+	{ "Jungle Gym",       CFrame.new(-8543, 6.8, 2400) },
+	{ "Muscle King Gym",  CFrame.new(-8665.4, 17.21, -5792.9) },
+	{ "Legends Gym",      CFrame.new(4516, 991.5, -3856) },
+	{ "Infernal Gym",     CFrame.new(-6759, 7.36, -1284) },
+	{ "Mythical Gym",     CFrame.new(2250, 7.37, 1073.2) },
+	{ "Frost Gym",        CFrame.new(-2623, 7.36, -409) },
+}
+
+function uni.buildGyms(ui)
+	ui.section("Teleport to gym:")
+	for _, gym in ipairs(uni.GYMS) do
+		ui.button(gym[1], function()
+			local _, hum, root = getBody()
+			if not (hum and root) then return end
+			if hum.SeatPart then   -- get off a machine first
+				hum.Sit = false
+				hum.Jump = true
+				task.wait(0.1)
+			end
+			root.CFrame = gym[2]
+			root.AssemblyLinearVelocity = Vector3.new()
+		end)
+	end
+end
+
+function pets.buildContent(ui)
+	local section, note, petToggle, petButton = ui.section, ui.note, ui.toggle, ui.button
+	local function toOptions(list)
+		local opts = {}
+		for _, name in ipairs(list) do
+			opts[#opts + 1] = { text = name, value = name }
+		end
+		return opts
+	end
+
+	local crystalDD, amountDD, sellDD, buyPetDD, auraDD, evolveDD, tradePlayerDD, tradePetDD
+
+	petButton("Refresh lists", function()
+		if pets.ui.refresh then pets.ui.refresh() end
+	end)
+
+	section("Crystals:")
+	crystalDD = ui.dropdown("Crystal", false,
+		function(v) return pets.crystal == v end,
+		function(v)
+			pets.crystal = v
+			if pets.ui.renderSell then pets.ui.renderSell() end
+		end,
+		function() return pets.crystal or "None" end)
+
+	amountDD = ui.dropdown("Hatch amount", false,
+		function(v) return v == pets.crystalAmount .. "x" end,
+		function(v) pets.crystalAmount = tonumber(v:match("^(%d+)x$")) or 1 end,
+		function() return pets.crystalAmount .. "x" end)
+	amountDD.setOptions({ { text = "1x", value = "1x" }, { text = "3x", value = "3x" }, { text = "10x", value = "10x" } })
+
+	petToggle("Auto Hatch Crystal", "hatch", function(on)
+		pets.setHatchStatus(on and "Hatch: Preparing" or "Hatch: Inactive")
+	end)
+	pets.ui.hatchLabel = note(state.hatch and "Hatch: Running" or "Hatch: Inactive")
+	pets.ui.sellLabel = note("Auto Sell: Select a crystal")
+
+	sellDD = ui.dropdown("Auto sell items", true,
+		function(entry)
+			local setting = pets.crystal and sellGet(pets.crystal)
+			local key = entry.Kind == "Pet" and "Pets" or "Auras"
+			return setting ~= nil and setting[key][entry.Name] == true
+		end,
+		function(entry)
+			if not pets.crystal then return end
+			if entry.Protected or not entry.Eligible then
+				pets.setSellStatus("Auto Sell: This item is protected by the game")
+				return
+			end
+			local key = entry.Kind == "Pet" and "Pets" or "Auras"
+			local setting = sellGet(pets.crystal)
+			setting[key][entry.Name] = setting[key][entry.Name] ~= true or nil
+			sellMark(pets.crystal)
+			if pets.ui.renderSell then pets.ui.renderSell() end
+		end,
+		function()
+			if not pets.crystal then return "pick a crystal" end
+			local setting = sellGet(pets.crystal)
+			local names = {}
+			for k in pairs(setting.Pets) do names[#names + 1] = k end
+			for k in pairs(setting.Auras) do names[#names + 1] = k end
+			table.sort(names)
+			if #names == 0 then return "none" end
+			if #names <= 2 then return table.concat(names, ", ") end
+			return #names .. " selected"
+		end)
+
+	petToggle("Auto Sell", "autoSell", function(on)
+		if not pets.crystal then return end
+		sellGet(pets.crystal).Enabled = on
+		sellMark(pets.crystal)
+		if pets.ui.renderSell then pets.ui.renderSell() end
+	end, function()
+		return pets.crystal ~= nil, "Pick a crystal first"
+	end)
+
+	function pets.ui.renderSell()
+		local setting = pets.crystal and sellGet(pets.crystal)
+		local opts = {}
+		if setting then
+			for _, entry in ipairs(crystalEntries(pets.crystal)) do
+				local key = entry.Kind == "Pet" and "Pets" or "Auras"
+				local on = setting[key][entry.Name] == true
+				local locked = entry.Protected or not entry.Eligible
+				opts[#opts + 1] = {
+					text = (on and "[x] " or "[ ] ") .. entry.Name
+						.. (entry.Kind == "Aura" and " (Aura)" or "") .. (locked and " (protected)" or ""),
+					value = entry,
+				}
+			end
+		end
+		sellDD.setOptions(opts)
+		state.autoSell = setting ~= nil and setting.Enabled == true
+		refreshToggle("autoSell")
+		if not setting then
+			pets.setSellStatus("Auto Sell: Select a crystal")
+		elseif pets.sellDirty[pets.crystal] then
+			pets.setSellStatus("Auto Sell: Saving")
+		else
+			pets.setSellStatus(setting.Enabled and "Auto Sell: Enabled" or "Auto Sell: Disabled")
+		end
+	end
+
+	section("Pet Shop:")
+	buyPetDD = ui.dropdown("Pets", true,
+		function(v) return pets.selBuyPets[v] == true end,
+		function(v) toggleIn(pets.selBuyPets, v) end,
+		function() return summarize(pets.selBuyPets, "None") end)
+	ui.box("Buy amount", pets.buyPetAmount, function(n) pets.buyPetAmount = n end)
+	petToggle("Buy Pet", "buyPet")
+
+	section("Auras:")
+	auraDD = ui.dropdown("Auras", true,
+		function(v) return pets.selAuras[v] == true end,
+		function(v) toggleIn(pets.selAuras, v) end,
+		function() return summarize(pets.selAuras, "None") end)
+	ui.box("Buy amount", pets.buyAuraAmount, function(n) pets.buyAuraAmount = n end)
+	petToggle("Buy Aura", "buyAura")
+	note("You need Gems and Inventory Space!")
+
+	section("Auto Evolve:")
+	evolveDD = ui.dropdown("Pets", true,
+		function(v) return pets.selEvolve[v] == true end,
+		function(v) toggleIn(pets.selEvolve, v) end,
+		function() return summarize(pets.selEvolve, "None") end)
+	ui.box("Evolve amount", pets.evolveAmount, function(n) pets.evolveAmount = n end)
+	petToggle("Auto Evolve", "evolve")
+
+	section("Auto Spin:")
+	petToggle("Auto Spin", "autoSpin")
+	note("Spins the Fortune Wheel once a second.")
+
+	section("Auto Trade:")
+	tradePlayerDD = ui.dropdown("Players", true,
+		function(v) return pets.tradePlayers[v] == true end,
+		function(v) toggleIn(pets.tradePlayers, v) end,
+		function() return summarize(pets.tradePlayers, "None", playerName) end)
+	petButton("Add All Players", function()
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then pets.tradePlayers[p.Name] = true end
+		end
+		tradePlayerDD.render()
+	end)
+	tradePetDD = ui.dropdown("Pets", true,
+		function(v) return pets.tradePets[v] == true end,
+		function(v) toggleIn(pets.tradePets, v) end,
+		function() return summarize(pets.tradePets, "None") end)
+	petToggle("Auto Trade", "trade")
+
+	function pets.ui.refreshPlayers()
+		local opts = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then
+				opts[#opts + 1] = { text = p.DisplayName .. " | " .. p.Name, value = p.Name }
+			end
+		end
+		tradePlayerDD.setOptions(opts)
+	end
+
+	function pets.ui.refresh()
+		loadShopLists()
+		crystalDD.setOptions(toOptions(crystalNames()))
+		buyPetDD.setOptions(toOptions(pets.petList))
+		auraDD.setOptions(toOptions(pets.auraList))
+		evolveDD.setOptions(toOptions(pets.petList))
+		tradePetDD.setOptions(toOptions(pets.petList))
+		pets.ui.refreshPlayers()
+		pets.ui.renderSell()
+	end
+
+	table.insert(hubConns, Players.PlayerAdded:Connect(function()
+		task.delay(0.2, function()
+			if pets.ui.refreshPlayers then pets.ui.refreshPlayers() end
+		end)
+	end))
+	table.insert(hubConns, Players.PlayerRemoving:Connect(function(p)
+		pets.tradePlayers[p.Name] = nil
+		task.delay(0.2, function()
+			if pets.ui.refreshPlayers then pets.ui.refreshPlayers() end
+		end)
+	end))
+
+	pets.ui.refresh()
+end
+
+-- ===== the hub window (it gets rebuilt when you change the hub color) =====
+local hubMain, hubOpen
+local buildHub, rebuildHub
+
+local function destroyHub()
+	for _, c in ipairs(hubConns) do c:Disconnect() end
+	hubConns = {}
+	if hubMain then hubMain:Destroy() end
+	if hubOpen then hubOpen:Destroy() end
+	hubMain, hubOpen = nil, nil
+	for k in pairs(toggleViews) do toggleViews[k] = nil end
+	for k in pairs(toggleSetters) do toggleSetters[k] = nil end
+	pins.views = {}
+	for k in pairs(statLabels) do statLabels[k] = nil end
+	stars = {}
+	akKarmaBtn = nil
+	bossDmgLabel, bossHpLabel, bossSrcLabel = nil, nil, nil
+	statusText, wifiBars = nil, {}
+	pets.ui = {}
+	uni.ui = {}
+end
+
+function rebuildHub(tab)
+	local pos = hubMain and hubMain.Position
+	local vis = hubMain and hubMain.Visible
+	destroyHub()
+	buildHub(tab, pos, vis)
+end
+
+local function setTheme(name)
+	config.theme = name
+	saveConfig()
+	applyTheme(name)
+	pins.rebuild()   -- floating buttons take the new color too
+	rebuildHub(9)   -- 9 = the Settings tab
+end
+
+-- a scrolling list page (used by the Pets and Universal tabs): gives back the
+-- section / note / toggle / button / dropdown / box helpers the tab content uses
+local function listUi(page)
+	page.ScrollBarThickness = 4
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+
+	local order = 0
+	local function nextOrder()
+		order = order + 1
+		return order
+	end
+
+	local function section(text)
+		local l = label(page, text, UDim2.new(), UDim2.new(1, -8, 0, 20), 17)
+		l.Font = Enum.Font.SourceSansBold
+		l.LayoutOrder = nextOrder()
+		return l
+	end
+
+	local function note(text)
+		local l = label(page, text, UDim2.new(), UDim2.new(1, -8, 0, 18), 15, GREY)
+		l.LayoutOrder = nextOrder()
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		return l
+	end
+
+	local function toggle(text, key, onChange, canTurnOn)
+		local set, b = addToggle(page, text, 0, key, onChange, canTurnOn)
+		b.Size = UDim2.new(1, -8, 0, 34)
+		b.LayoutOrder = nextOrder()
+		return set
+	end
+
+	local function btn(text, onClick)
+		local b = button(page, text, UDim2.new(), UDim2.new(1, -8, 0, 30))
+		b.TextSize = 17
+		b.LayoutOrder = nextOrder()
+		b.MouseButton1Click:Connect(onClick)
+		return b
+	end
+
+	return {
+		section = section, note = note, toggle = toggle, button = btn,
+		dropdown = function(...) return makeDropdown(page, nextOrder, ...) end,
+		box = function(...) return makeBox(page, nextOrder, ...) end,
+	}
+end
+
+function buildHub(startTab, startPos, startVisible)
+	local setFly
+	local W, H = 440, 324
+
+	local main = make("Frame", {
+		Name = "Hub",
+		Size = UDim2.new(0, W, 0, H),
+		Position = startPos or UDim2.new(0.5, -W / 2, 0.5, -H / 2),
+		BorderSizePixel = 0,
+		Visible = (startVisible ~= false),
+	}, gui)
+	hubMain = main
+	cosmicPanel(main, 45)
+
+	local title = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundColor3 = Color3.fromRGB(3, 4, 10),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Font = Enum.Font.SourceSansBold,
+		TextSize = 19,
+		TextColor3 = TEXT,
+		Text = "Azan ML hub",
+	}, main)
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, title)
+	makeDraggable(title, main, hubConns)
+
+	-- tab order: Main, Extra, Pets, Universal, Rocks, Gyms, Boss, AK, Settings, Credit
+	local names = { "Main", "Extra", "Pets", "Universal", "Rocks", "Gyms", "Boss", "AK", "Settings", "Credit" }
+	local pages, tabBtns = {}, {}
+
+	local function showPage(n)
+		for i, p in ipairs(pages) do
+			p.Visible = (i == n)
+			tabBtns[i].BackgroundColor3 = (i == n) and ON_COL or OFF_COL
+		end
+	end
+
+	for i, n in ipairs(names) do
+		local b = button(main, n, UDim2.new(0, 10 + (i - 1) * 42, 0, 36), UDim2.new(0, 40, 0, 28))
+		b.TextScaled = true
+		make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 6 }, b)
+		tabBtns[i] = b
+		local scrolls = (n == "Main" or n == "Extra" or n == "Pets" or n == "Universal" or n == "Gyms" or n == "Settings")
+		pages[i] = make(scrolls and "ScrollingFrame" or "Frame", {
+			Size = UDim2.new(1, -20, 1, -102),
+			Position = UDim2.new(0, 10, 0, 72),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Visible = false,
+		}, main)
+		b.MouseButton1Click:Connect(function() showPage(i) end)
+	end
+	local mainScroll, extraScroll, petsPage, uniPage, p2, gymPage, bossPage, akPage, settingsScroll, p4 =
+		pages[1], pages[2], pages[3], pages[4], pages[5], pages[6], pages[7], pages[8], pages[9], pages[10]
+
+	-- status strip (ping / FPS / wifi bars), always visible at the bottom
+	local status = make("Frame", {
+		Position = UDim2.new(0, 10, 1, -24),
+		Size = UDim2.new(1, -20, 0, 18),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	}, main)
+	statusText = label(status, "Ping: ?   |   FPS: ?", UDim2.new(), UDim2.new(1, -40, 1, 0), 15, GREY)
+	wifiBars = {}
+	for i = 1, 4 do
+		local h = 4 + i * 3
+		wifiBars[i] = make("Frame", {
+			Position = UDim2.new(1, -(5 - i) * 7, 1, -h),
+			Size = UDim2.new(0, 5, 0, h),
+			BackgroundColor3 = BAR_OFF,
+			BorderSizePixel = 0,
+		}, status)
+	end
+	updateStatus()
+
+	mainScroll.ScrollBarThickness = 4
+	mainScroll.CanvasSize = UDim2.new(0, 0, 0, 246)
+	local p1 = make("Frame", {
+		Size = UDim2.new(1, -8, 0, 246),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	}, mainScroll)
+
+	addToggle(p1, "Fast Rep", 0, "rep", restartReps)
+
+	local repBtn = button(p1, "Rep speed: " .. REP_MODES[state.repMode].name, UDim2.new(0, 0, 0, 40), UDim2.new(1, 0, 0, 30))
+	repBtn.TextSize = 17
+	repBtn.MouseButton1Click:Connect(function()
+		state.repMode = state.repMode % #REP_MODES + 1
+		repBtn.Text = "Rep speed: " .. REP_MODES[state.repMode].name
+		restartReps()
+	end)
+
+	local confirmBox = make("Frame", {
+		Size = UDim2.new(1, -20, 0, 150),
+		Position = UDim2.new(0, 10, 0, 90),
+		BackgroundColor3 = theme.input,
+		BorderSizePixel = 0,
+		Active = true,
+		Visible = false,
+		ZIndex = 20,
+	}, mainScroll.Parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, confirmBox)
+	make("UIStroke", { Color = Color3.fromRGB(205, 100, 115), Thickness = 2 }, confirmBox)
+	local warning = label(confirmBox, "Turn on Auto Rebirth? Rebirthing resets your strength.", UDim2.new(0, 10, 0, 12), UDim2.new(1, -20, 0, 60), 19, Color3.new(1, 1, 1), Enum.TextXAlignment.Center)
+	warning.TextWrapped = true
+	local yes = button(confirmBox, "Yes, turn on", UDim2.new(0, 10, 1, -54), UDim2.new(0.5, -15, 0, 42))
+	local no = button(confirmBox, "Cancel", UDim2.new(0.5, 5, 1, -54), UDim2.new(0.5, -15, 0, 42))
+	yes.TextSize, no.TextSize = 17, 17
+	no.BackgroundColor3 = ON_COL
+
+	local confirmed = false
+	local setReb = addToggle(p1, "Auto Rebirth", 80, "reb", nil, function()
+		if confirmed then return true end
+		confirmBox.Visible = true
+		return false, "Confirm first"
+	end)
+	yes.MouseButton1Click:Connect(function()
+		confirmBox.Visible = false
+		confirmed = true
+		setReb(true)
+		confirmed = false
+	end)
+	no.MouseButton1Click:Connect(function()
+		confirmBox.Visible = false
+	end)
+	mainScroll:GetPropertyChangedSignal("Visible"):Connect(function()
+		confirmBox.Visible = false
+	end)
+	label(p1, "Stats / Gains", UDim2.new(0, 2, 0, 122), UDim2.new(1, 0, 0, 20), 18).Font = Enum.Font.SourceSansBold
+	for index, name in ipairs(STATS) do
+		statLabels[name] = label(p1, name .. ": ?", UDim2.new(0, 2, 0, 126 + index * 20), UDim2.new(1, 0, 0, 18), 16)
+	end
+	local reset = button(p1, "Reset gains", UDim2.new(0, 0, 0, 210), UDim2.new(1, 0, 0, 30))
+	reset.TextSize = 17
+	reset.MouseButton1Click:Connect(function()
+		statStart = {}
+		updateGains()
+	end)
+	updateGains()
+
+	addToggle(p2, "Auto Punch", 0, "punch", function(on)
+		if not on then
+			unequipTools()
+		end
+	end)
+
+	local setAutoRock = addToggle(p2, "Auto Rock", 40, "autoRock", function(on)
+		if not on then unequipTools() end
+	end, function()
+		return selectedKey ~= nil, "Pick a rock first"
+	end)
+
+	local dd = button(p2, "", UDim2.new(0, 0, 0, 80), UDim2.new(1, 0, 0, 30))
+	dd.TextSize = 17
+	local list = make("ScrollingFrame", {
+		Position = UDim2.new(0, 0, 0, 112),
+		Size = UDim2.new(1, 0, 0, 108),
+		BackgroundColor3 = theme.input,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Visible = false,
+		ZIndex = 10,
+	}, p2)
+	make("UIStroke", { Color = theme.line, Thickness = 1 }, list)
+	make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+	local rows = {}
+	local function paint()
+		local picked = "none"
+		for name, row in pairs(rows) do
+			local on = selectedKey == rockKey(name)
+			if on then picked = name end
+			row.BackgroundColor3 = on and ON_COL or OFF_COL
+		end
+		dd.Text = "Rock: " .. picked .. (list.Visible and "  ^" or "  v")
+	end
+	for index, name in ipairs(ROCK_NAMES) do
+		local r = button(list, name, UDim2.new(), UDim2.new(1, -6, 0, 26))
+		r.LayoutOrder = index
+		r.TextSize = 16
+		rows[name] = r
+		r.MouseButton1Click:Connect(function()
+			local k = rockKey(name)
+			if selectedKey == k then
+				selectedKey = nil
+				setAutoRock(false)
+			else
+				selectedKey = k
+			end
+			list.Visible = false
+			paint()
+		end)
+	end
+	dd.MouseButton1Click:Connect(function()
+		list.Visible = not list.Visible
+		paint()
+	end)
+	paint()
+
+
+	local speedBtn = button(p2, "Punch speed: " .. PUNCH_MODES[state.punchMode].name, UDim2.new(0, 0, 0, 118), UDim2.new(1, 0, 0, 30))
+	speedBtn.TextSize = 17
+	speedBtn.MouseButton1Click:Connect(function()
+		state.punchMode = state.punchMode % #PUNCH_MODES + 1
+		speedBtn.Text = "Punch speed: " .. PUNCH_MODES[state.punchMode].name
+	end)
+
+	addToggle(p2, "Anti Knockback", 158, "antiKb")
+
+	addToggle(bossPage, "Kill Boss", 0, "boss", function(on)
+		if not on then
+			leaveBoss()
+			unequipTools()
+		end
+	end)
+
+	label(bossPage, "Height (1-100)", UDim2.new(0, 2, 0, 44), UDim2.new(1, 0, 0, 18))
+	speedRow(bossPage, 66, "bossDist", 1, 100, 1)
+
+	addToggle(bossPage, "Anti Fling", 108, "antiFling")
+
+	-- boss damage counter (your damage only)
+	bossDmgLabel = label(bossPage, "Your damage: " .. short(bossDmg.mine), UDim2.new(0, 2, 0, 146), UDim2.new(1, 0, 0, 20), 18)
+	bossDmgLabel.Font = Enum.Font.SourceSansBold
+	bossHpLabel = label(bossPage, "Boss health: no boss found", UDim2.new(0, 2, 0, 166), UDim2.new(1, 0, 0, 16), 15, GREY)
+	bossSrcLabel = label(bossPage, "Source: waiting for a boss", UDim2.new(0, 2, 0, 182), UDim2.new(1, 0, 0, 16), 15, GREY)
+	local resetDmg = button(bossPage, "Reset my damage", UDim2.new(0, 0, 0, 200), UDim2.new(1, 0, 0, 22))
+	resetDmg.TextSize = 15
+	resetDmg.MouseButton1Click:Connect(function()
+		bossDmg.mine = 0
+		bossDmgLabel.Text = "Your damage: 0"
+	end)
+
+	addToggle(akPage, "Auto Kill", 0, "ak", function(on)
+		if not on then
+			leaveAK()
+			unequipTools()
+		end
+	end)
+
+	-- multi-select dropdown: click players to tick / untick them, the list stays open
+	local pickers = {}
+	local function multiPicker(y, listY, prefix, set, emptyText, clearText)
+		local dd = button(akPage, "", UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 28))
+		dd.TextSize = 16
+		local list = make("ScrollingFrame", {
+			Position = UDim2.new(0, 0, 0, listY),
+			Size = UDim2.new(1, 0, 0, 118),
+			BackgroundColor3 = theme.input,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 4,
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Visible = false,
+			ZIndex = 10,
+		}, akPage)
+		make("UIStroke", { Color = theme.line, Thickness = 1 }, list)
+		make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+
+		local picker = {}
+
+		local function summary()
+			local names = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				if set[p.UserId] then names[#names + 1] = p.DisplayName end
+			end
+			local text
+			if #names == 0 then
+				text = emptyText
+			elseif #names <= 2 then
+				text = table.concat(names, ", ")
+			else
+				text = #names .. " selected"
+			end
+			dd.Text = prefix .. text .. (list.Visible and "  ^" or "  v")
+		end
+
+		function picker.rebuild()
+			for _, c in ipairs(list:GetChildren()) do
+				if c:IsA("TextButton") then c:Destroy() end
+			end
+			local function row(text, order, on, click)
+				local r = button(list, text, UDim2.new(), UDim2.new(1, -6, 0, 26))
+				r.LayoutOrder = order
+				r.TextSize = 16
+				r.BackgroundColor3 = on and ON_COL or OFF_COL
+				r.MouseButton1Click:Connect(click)
+			end
+			row(clearText, 0, next(set) == nil, function()
+				for k in pairs(set) do set[k] = nil end
+				picker.rebuild()
+			end)
+			local order = 1
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= lp then
+					row(p.DisplayName, order, set[p.UserId] == true, function()
+						set[p.UserId] = (not set[p.UserId]) or nil
+						picker.rebuild()
+					end)
+					order = order + 1
+				end
+			end
+			summary()
+		end
+
+		function picker.close()
+			list.Visible = false
+			summary()
+		end
+
+		dd.MouseButton1Click:Connect(function()
+			local open = not list.Visible
+			for _, other in ipairs(pickers) do other.close() end
+			if open then picker.rebuild() end
+			list.Visible = open
+			summary()
+		end)
+
+		pickers[#pickers + 1] = picker
+		picker.rebuild()
+		return picker
+	end
+
+	multiPicker(38, 68, "Targets: ", akTargets, "All players", "All players (clear)")
+	multiPicker(70, 100, "Protect: ", akProtected, "nobody", "Nobody (clear)")
+
+	local function refreshPickers()
+		for _, pk in ipairs(pickers) do pk.rebuild() end
+	end
+	table.insert(hubConns, Players.PlayerAdded:Connect(function()
+		task.delay(0.2, refreshPickers)
+	end))
+	table.insert(hubConns, Players.PlayerRemoving:Connect(function(p)
+		akTargets[p.UserId] = nil
+		akProtected[p.UserId] = nil
+		task.delay(0.2, refreshPickers)
+	end))
+
+	label(akPage, "Behind distance (1-5 studs)", UDim2.new(0, 2, 0, 102), UDim2.new(1, 0, 0, 18))
+	speedRow(akPage, 122, "akDist", 1, 5, 1)
+
+	addToggle(akPage, "Anti Fling", 158, "antiFling")
+
+	-- karma farm: tap to cycle Off -> Farm EVIL karma -> Farm GOOD karma
+	akKarmaBtn = button(akPage, akKarmaText(), UDim2.new(0, 0, 0, 196), UDim2.new(1, 0, 0, 26))
+	akKarmaBtn.TextSize = 16
+	akKarmaBtn.BackgroundColor3 = state.karmaMode ~= 0 and ON_COL or OFF_COL
+	akKarmaBtn.MouseButton1Click:Connect(function()
+		state.karmaMode = (state.karmaMode + 1) % 3
+		akKarmaBtn.BackgroundColor3 = state.karmaMode ~= 0 and ON_COL or OFF_COL
+		akKarmaBtn.Text = akKarmaText()
+		akCurrent = nil   -- re-pick a fresh target for the new mode
+	end)
+
+	extraScroll.ScrollBarThickness = 4
+	extraScroll.CanvasSize = UDim2.new(0, 0, 0, 408)
+	local p3 = make("Frame", {
+		Size = UDim2.new(1, -8, 0, 408),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	}, extraScroll)
+
+	addToggle(p3, "Walk Speed", 0, "walk")
+	speedRow(p3, 38, "walkSpeed", 16, 500, 5)
+	addToggle(p3, "Jump Power", 76, "jump")
+	speedRow(p3, 114, "jumpPower", 50, 500, 10)
+	addToggle(p3, "Anti AFK", 152, "antiAfk")   -- starts ON (see state.antiAfk)
+	setFly = addToggle(p3, "Fly", 192, "fly")
+	speedRow(p3, 230, "flySpeed", 10, 500, 5)
+	addToggle(p3, "Infinite Jump", 268, "infJump")
+	addToggle(p3, "Walk on Water", 308, "walkWater")
+
+	label(p3, "Change time", UDim2.new(0, 2, 0, 350), UDim2.new(1, 0, 0, 18), 16)
+	local dayBtn = button(p3, "Day", UDim2.new(0, 0, 0, 370), UDim2.new(0.5, -3, 0, 30))
+	local nightBtn = button(p3, "Night", UDim2.new(0.5, 3, 0, 370), UDim2.new(0.5, -3, 0, 30))
+	dayBtn.TextSize, nightBtn.TextSize = 17, 17
+	dayBtn.MouseButton1Click:Connect(function() Lighting.ClockTime = 9 end)
+	nightBtn.MouseButton1Click:Connect(function() Lighting.ClockTime = 0 end)
+
+	-- ===== Pets tab and Universal tab =====
+	pets.buildContent(listUi(petsPage))
+	uni.buildContent(listUi(uniPage))
+	uni.buildGyms(listUi(gymPage))
+
+	-- ===== Settings tab =====
+	settingsScroll.ScrollBarThickness = 4
+	settingsScroll.CanvasSize = UDim2.new(0, 0, 0, 422)
+	local p5 = make("Frame", {
+		Size = UDim2.new(1, -8, 0, 422),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	}, settingsScroll)
+
+	-- Anti-Lag: ON = lower graphics, OFF = put everything back
+	addToggle(p5, "Anti-Lag", 0, "antiLag", setAntiLag)
+
+	local colorLabel = label(p5, "Hub color: " .. theme.name, UDim2.new(0, 2, 0, 42), UDim2.new(1, 0, 0, 18), 17)
+	colorLabel.Font = Enum.Font.SourceSansBold
+
+	for i, t in ipairs(THEMES) do
+		local sw = make("TextButton", {
+			Position = UDim2.new((i - 1) / #THEMES, 0, 0, 62),
+			Size = UDim2.new(1 / #THEMES, -6, 0, 30),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			TextScaled = true,
+			Font = Enum.Font.SourceSansSemibold,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0.5,
+			Text = t.name,
+		}, p5)
+		make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 6 }, sw)
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(t.cloudA, t.top) }, sw)
+		make("UICorner", { CornerRadius = UDim.new(0, 4) }, sw)
+		local current = (t.name == theme.name)
+		make("UIStroke", {
+			Color = current and Color3.new(1, 1, 1) or t.line,
+			Thickness = current and 2 or 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, sw)
+		sw.MouseButton1Click:Connect(function()
+			if t.name ~= theme.name then
+				setTheme(t.name)
+			end
+		end)
+	end
+
+	local resetColor = button(p5, "Reset to default color", UDim2.new(0, 0, 0, 100), UDim2.new(1, 0, 0, 30))
+	resetColor.TextSize = 17
+	resetColor.MouseButton1Click:Connect(function()
+		if theme.name ~= "Default" then
+			setTheme("Default")
+		end
+	end)
+
+	-- UI: switch the whole hub to the Elerium UI (you can switch back from its Settings tab)
+	do
+		local uiBtn = button(p5, "UI: Normal (tap for Elerium)", UDim2.new(0, 0, 0, 300), UDim2.new(1, 0, 0, 34))
+		uiBtn.TextSize = 18
+		uiBtn.MouseButton1Click:Connect(function()
+			config.elerium = true
+			saveConfig()
+			task.defer(function()
+				destroyHub()
+				ele.build()
+			end)
+		end)
+	end
+
+	-- Script: a normal click button (not a toggle). Each click loads SCRIPT_URL once.
+	local scriptBtn = button(p5, "Azan ml hub v2", UDim2.new(0, 0, 0, 140), UDim2.new(1, 0, 0, 34))
+	scriptBtn.TextSize = 18
+	local scriptBusy = false
+	scriptBtn.MouseButton1Click:Connect(function()
+		if scriptBusy then return end
+		scriptBusy = true
+		scriptBtn.Text = "Loading..."
+		task.spawn(function()
+			local ok = pcall(function()
+				loadstring(game:HttpGet(SCRIPT_URL))()
+			end)
+			if scriptBtn.Parent then scriptBtn.Text = ok and "Script loaded" or "Script failed" end
+			task.wait(1.5)
+			if scriptBtn.Parent then scriptBtn.Text = "Azan ml hub v2" end
+			scriptBusy = false
+		end)
+	end)
+
+	-- ===== Rejoin / Server Hop / Join Small Server =====
+	-- wrapped in its own function so it doesn't use up buildHub's local variables
+	;(function()
+		local TeleportService = game:GetService("TeleportService")
+		local busy = nil      -- the button that is working right now (only one at a time)
+
+		local function serverButton(name, y, action)
+			local b = button(p5, name, UDim2.new(0, 0, 0, y), UDim2.new(1, 0, 0, 34))
+			b.TextSize = 18
+			local clicks = 0   -- lets an old timeout know it is out of date
+
+			local function finish(message)
+				if busy ~= b then return end
+				clicks = clicks + 1
+				b.Text = message
+				task.delay(2, function()
+					if b.Parent then b.Text = name end
+					if busy == b then busy = nil end
+				end)
+			end
+
+			b.MouseButton1Click:Connect(function()
+				if busy then return end
+				busy = b
+				clicks = clicks + 1
+				local mine = clicks
+				b.Text = "Working..."
+				task.spawn(function()
+					local ok, result = pcall(action)
+					if clicks ~= mine then return end
+					if not ok then
+						warn("[Azan ML hub] " .. name .. ": " .. tostring(result))
+						finish("Failed, try again")
+						return
+					end
+					if result then finish(result) return end   -- action returned a message
+					b.Text = "Teleporting..."
+					task.wait(10)                              -- still here after 10s = it didn't work
+					if clicks == mine then finish("Failed, try again") end
+				end)
+			end)
+
+			table.insert(hubConns, TeleportService.TeleportInitFailed:Connect(function(player)
+				if player == lp then finish("Failed, try again") end
+			end))
+		end
+
+		serverButton("Rejoin", 180, serverTools.actions["Rejoin"])
+		serverButton("Server Hop", 220, serverTools.actions["Server Hop"])
+		serverButton("Join Small Server", 260, serverTools.actions["Join Small Server"])
+	end)()
+
+	-- Floating buttons: opens the full list (every toggle also has its own Pin button)
+	local pinBtn = button(p5, "Floating buttons...", UDim2.new(0, 0, 0, 340), UDim2.new(1, 0, 0, 34))
+	pinBtn.TextSize = 18
+	pinBtn.MouseButton1Click:Connect(pins.openPanel)
+
+	local unload = button(p5, "Unload Hub", UDim2.new(0, 0, 0, 380), UDim2.new(1, 0, 0, 34))
+	unload.TextSize = 18
+	unload.BackgroundColor3 = Color3.fromRGB(140, 45, 60)
+	unload.MouseButton1Click:Connect(function()
+		if env.AzanMLStop then env.AzanMLStop() end
+	end)
+
+	local credit = label(p4, "This Hub Was Made By Azan", UDim2.new(0, 0, 0, 40), UDim2.new(1, 0, 0, 80), 26, Color3.new(1, 1, 1), Enum.TextXAlignment.Center)
+	credit.Font = Enum.Font.SourceSansBold
+	credit.TextWrapped = true
+
+	showPage(startTab or 1)
+
+	local openBtn = make("TextButton", {
+		Size = UDim2.new(0, 46, 0, 46),
+		Position = UDim2.new(0, 12, 0.5, -23),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Font = Enum.Font.SourceSansBold,
+		TextSize = 20,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = "ML",
+	}, gui)
+	hubOpen = openBtn
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(theme.orb, theme.bottom),
+	}, openBtn)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, openBtn)
+	make("UIStroke", { Color = theme.on:Lerp(Color3.new(1, 1, 1), 0.2), Thickness = 1.5 }, openBtn)
+
+	openBtn.MouseButton1Click:Connect(function()
+		main.Visible = not main.Visible
+	end)
+
+	table.insert(hubConns, UIS.InputBegan:Connect(function(input, gp)
+		if gp then return end
+		if input.KeyCode == TOGGLE_KEY then
+			main.Visible = not main.Visible
+		elseif input.KeyCode == FLY_KEY then
+			setFly(not state.fly)
+		end
+	end))
+end
+
+-- ===== Elerium UI (an alternative look for the whole hub, picked in Settings) =====
+-- Everything here uses the same settings and features as the normal hub, only the window is different.
+local function eleNotify(title, text)
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", { Title = title, Text = text, Duration = 4 })
+	end)
+end
+
+function ele.destroy()
+	ele.closing = true
+	for _, c in ipairs(ele.conns) do pcall(function() c:Disconnect() end) end
+	ele.conns = {}
+	for _, c in ipairs(hubConns) do pcall(function() c:Disconnect() end) end
+	hubConns = {}
+	if ele.lib then pcall(function() ele.lib:Destroy() end) end
+	ele.lib = nil
+	for k in pairs(toggleViews) do toggleViews[k] = nil end
+	for k in pairs(toggleSetters) do toggleSetters[k] = nil end
+	pins.views = {}
+	for k in pairs(statLabels) do statLabels[k] = nil end
+	akKarmaBtn = nil
+	bossDmgLabel, bossHpLabel, bossSrcLabel = nil, nil, nil
+	statusText, wifiBars = nil, {}
+	pets.ui = {}
+	uni.ui = {}
+	ele.closing = false
+end
+
+function ele.buildTabs(lib)
+	local win = lib:AddWindow("Azan ML hub | Elerium", {
+		main_color = Color3.fromRGB(41, 74, 122),
+		min_size = Vector2.new(540, 480),
+		can_resize = true,
+	})
+	if not win then error("could not open the Elerium window") end
+
+	-- ----- small helpers -----
+	-- switch tied to state[key] (same rules as the normal hub's toggles)
+	local function switch(tab, text, key, onChange, canTurnOn)
+		local sw
+		local function paint()
+			ele.guard = ele.guard + 1
+			pcall(function() sw:Set(state[key] == true) end)
+			ele.guard = ele.guard - 1
+		end
+		local function set(on)
+			if on and canTurnOn then
+				local ok, why = canTurnOn()
+				if not ok then
+					eleNotify(text, tostring(why))
+					paint()
+					return
+				end
+			end
+			state[key] = on and true or false
+			refreshToggle(key)
+			if onChange then onChange(state[key]) end
+		end
+		sw = tab:AddSwitch(text, function(on)
+			if ele.guard > 0 or ele.closing then return end
+			set(on)
+		end)
+		toggleSetters[key] = set   -- so the floating buttons can use it
+		toggleViews[key] = toggleViews[key] or {}
+		table.insert(toggleViews[key], paint)
+		paint()
+		return set
+	end
+
+	local function slider(tab, text, key, minV, maxV, step)
+		ele.guard = ele.guard + 1
+		local s = tab:AddSlider(text, function(v)
+			if ele.guard > 0 or ele.closing then return end
+			state[key] = v
+		end, { min = minV, max = maxV, step = step })
+		s:Set(state[key])
+		ele.guard = ele.guard - 1
+	end
+
+	-- pick one option from a list; a label above shows what is picked now
+	local function choice(tab, title, names, current, onPick)
+		local lbl = tab:AddLabel(title .. ": " .. tostring(current()))
+		local dd = tab:AddDropdown("Change " .. title:lower(), function(n)
+			onPick(n)
+			lbl.Text = title .. ": " .. tostring(current())
+		end)
+		for _, n in ipairs(names) do dd:Add(n) end
+		return lbl
+	end
+
+	-- same interface as the normal hub's dropdown (setOptions / render), used by the Pets / Universal tabs
+	local function dropdown(tab, title, multi, isOn, onPick, summary)
+		local dd = { options = {} }
+		local lbl = tab:AddLabel(title .. ": " .. tostring(summary()))
+		local map = {}
+		local data = tab:AddDropdown((multi and "Tick / untick " or "Pick ") .. title, function(text)
+			local opt = map[text]
+			if opt then
+				onPick(opt.value)
+				dd.render()
+			end
+		end)
+		function dd.render()
+			lbl.Text = title .. ": " .. tostring(summary())
+			map = {}
+			local items = {}
+			for _, opt in ipairs(dd.options) do
+				local text = opt.text
+				if multi and text:sub(1, 1) ~= "[" then
+					text = (isOn(opt.value) and "[x] " or "[ ] ") .. text
+				elseif not multi and isOn(opt.value) then
+					text = "> " .. text
+				end
+				map[text] = opt
+				items[#items + 1] = text
+			end
+			data:Refresh(items)
+		end
+		function dd.setOptions(options)
+			dd.options = options
+			dd.render()
+		end
+		dd.render()
+		return dd
+	end
+
+	local function numberBox(tab, text, default, onChange)
+		tab:AddLabel(text .. " (1-1000, press Enter):")
+		local tb = tab:AddTextBox(text, function(t)
+			local n = tonumber(t)
+			if n then onChange(math.clamp(math.floor(n), 1, 1000)) end
+		end, { clear = false })
+		tb.Text = tostring(default)
+		return tb
+	end
+
+	-- ----- tabs -----
+	local tMain   = win:AddTab("Main")
+	local tExtra  = win:AddTab("Extra")
+	local tPets   = win:AddTab("Pets")
+	local tUni    = win:AddTab("Universal")
+	local tRocks  = win:AddTab("Rocks")
+	local tGyms   = win:AddTab("Gyms")
+	local tBoss   = win:AddTab("Boss")
+	local tAK     = win:AddTab("AK")
+	local tSet    = win:AddTab("Settings")
+	local tCredit = win:AddTab("Credit")
+
+	-- Main
+	switch(tMain, "Fast Rep", "rep", restartReps)
+	local repNames = {}
+	for _, m in ipairs(REP_MODES) do repNames[#repNames + 1] = m.name end
+	choice(tMain, "Rep speed", repNames, function() return REP_MODES[state.repMode].name end, function(n)
+		for i, m in ipairs(REP_MODES) do
+			if m.name == n then state.repMode = i end
+		end
+		restartReps()
+	end)
+
+	tMain:AddLabel("Auto Rebirth resets your strength. Turn it on twice to confirm.")
+	local armedAt
+	switch(tMain, "Auto Rebirth", "reb", nil, function()
+		if armedAt and os.clock() - armedAt < 8 then
+			armedAt = nil
+			return true
+		end
+		armedAt = os.clock()
+		return false, "This resets your strength. Turn it on again to confirm."
+	end)
+
+	tMain:AddHeading("Stats / Gains")
+	for _, name in ipairs(STATS) do
+		statLabels[name] = tMain:AddLabel(name .. ": ?")
+	end
+	tMain:AddButton("Reset gains", function()
+		statStart = {}
+		updateGains()
+	end)
+	statusText = tMain:AddLabel("Ping: ?   |   FPS: ?")
+	updateGains()
+	updateStatus()
+
+	-- Extra
+	switch(tExtra, "Walk Speed", "walk")
+	slider(tExtra, "Walk speed", "walkSpeed", 16, 500, 5)
+	switch(tExtra, "Jump Power", "jump")
+	slider(tExtra, "Jump power", "jumpPower", 50, 500, 10)
+	switch(tExtra, "Anti AFK", "antiAfk")   -- starts ON (see state.antiAfk)
+	local setFly = switch(tExtra, "Fly", "fly")
+	slider(tExtra, "Fly speed", "flySpeed", 10, 500, 5)
+	switch(tExtra, "Infinite Jump", "infJump")
+	switch(tExtra, "Walk on Water", "walkWater")
+	tExtra:AddLabel("Change time:")
+	tExtra:AddButton("Day", function() Lighting.ClockTime = 9 end)
+	tExtra:AddButton("Night", function() Lighting.ClockTime = 0 end)
+
+	-- Pets and Universal (same code as the normal hub, just drawn with Elerium controls)
+	local function eleUi(tab)
+		return {
+			section = function(text) return tab:AddHeading(text) end,
+			note = function(text) return tab:AddLabel(text) end,
+			toggle = function(text, key, onChange, canTurnOn) return switch(tab, text, key, onChange, canTurnOn) end,
+			button = function(text, onClick) return tab:AddButton(text, onClick) end,
+			dropdown = function(title, multi, isOn, onPick, summary)
+				return dropdown(tab, title, multi, isOn, onPick, summary)
+			end,
+			box = function(text, default, onChange) return numberBox(tab, text, default, onChange) end,
+		}
+	end
+	pets.buildContent(eleUi(tPets))
+	uni.buildContent(eleUi(tUni))
+	uni.buildGyms(eleUi(tGyms))
+
+	-- Rocks
+	switch(tRocks, "Auto Punch", "punch", function(on)
+		if not on then unequipTools() end
+	end)
+	local setAutoRock = switch(tRocks, "Auto Rock", "autoRock", function(on)
+		if not on then unequipTools() end
+	end, function()
+		return selectedKey ~= nil, "Pick a rock first"
+	end)
+	local rockChoices = { "None" }
+	for _, n in ipairs(ROCK_NAMES) do rockChoices[#rockChoices + 1] = n end
+	choice(tRocks, "Rock", rockChoices, function()
+		for _, n in ipairs(ROCK_NAMES) do
+			if selectedKey ~= nil and selectedKey == rockKey(n) then return n end
+		end
+		return "none"
+	end, function(n)
+		if n == "None" then
+			selectedKey = nil
+			setAutoRock(false)
+		else
+			selectedKey = rockKey(n)
+		end
+	end)
+	switch(tRocks, "Anti Knockback", "antiKb")
+	local punchNames = {}
+	for _, m in ipairs(PUNCH_MODES) do punchNames[#punchNames + 1] = m.name end
+	choice(tRocks, "Punch speed", punchNames, function() return PUNCH_MODES[state.punchMode].name end, function(n)
+		for i, m in ipairs(PUNCH_MODES) do
+			if m.name == n then state.punchMode = i end
+		end
+	end)
+
+	-- Boss
+	switch(tBoss, "Kill Boss", "boss", function(on)
+		if not on then
+			leaveBoss()
+			unequipTools()
+		end
+	end)
+	slider(tBoss, "Height (1-100)", "bossDist", 1, 100, 1)
+	switch(tBoss, "Anti Fling", "antiFling")
+	bossDmgLabel = tBoss:AddLabel("Your damage: " .. short(bossDmg.mine))
+	bossHpLabel = tBoss:AddLabel("Boss health: no boss found")
+	bossSrcLabel = tBoss:AddLabel("Source: waiting for a boss")
+	tBoss:AddButton("Reset my damage", function() bossDmg.mine = 0 end)
+
+	-- AK
+	switch(tAK, "Auto Kill", "ak", function(on)
+		if not on then
+			leaveAK()
+			unequipTools()
+		end
+	end)
+
+	local rebuilders = {}
+	local function multiPicker(title, set, emptyText, clearText)
+		local function summary()
+			local names = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				if set[p.UserId] then names[#names + 1] = p.DisplayName end
+			end
+			if #names == 0 then return emptyText end
+			if #names <= 2 then return table.concat(names, ", ") end
+			return #names .. " selected"
+		end
+		local dd = dropdown(tAK, title, true,
+			function(v)
+				if v == "clear" then return next(set) == nil end
+				return set[v] == true
+			end,
+			function(v)
+				if v == "clear" then
+					for k in pairs(set) do set[k] = nil end
+				else
+					set[v] = (not set[v]) or nil
+				end
+			end,
+			summary)
+		rebuilders[#rebuilders + 1] = function()
+			local opts = { { text = clearText, value = "clear" } }
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= lp then opts[#opts + 1] = { text = p.DisplayName, value = p.UserId } end
+			end
+			dd.setOptions(opts)
+		end
+		rebuilders[#rebuilders]()
+	end
+	multiPicker("Targets", akTargets, "All players", "All players (clear)")
+	multiPicker("Protect", akProtected, "nobody", "Nobody (clear)")
+	table.insert(hubConns, Players.PlayerAdded:Connect(function()
+		task.delay(0.2, function()
+			for _, f in ipairs(rebuilders) do pcall(f) end
+		end)
+	end))
+	table.insert(hubConns, Players.PlayerRemoving:Connect(function(p)
+		akTargets[p.UserId] = nil
+		akProtected[p.UserId] = nil
+		task.delay(0.2, function()
+			for _, f in ipairs(rebuilders) do pcall(f) end
+		end)
+	end))
+
+	slider(tAK, "Behind distance (1-5 studs)", "akDist", 1, 5, 1)
+	switch(tAK, "Anti Fling", "antiFling")
+	local karmaNames = { "Off", "Farm EVIL karma", "Farm GOOD karma" }
+	choice(tAK, "Karma farm", karmaNames, function() return karmaNames[state.karmaMode + 1] end, function(n)
+		for i, name in ipairs(karmaNames) do
+			if name == n then state.karmaMode = i - 1 end
+		end
+		akCurrent = nil   -- re-pick a fresh target for the new mode
+	end)
+
+	-- Settings
+	switch(tSet, "Anti-Lag", "antiLag", setAntiLag)
+
+	tSet:AddHeading("Scripts")
+	tSet:AddButton("Azan ml hub v2", function()
+		task.spawn(function()
+			local ok = pcall(function()
+				loadstring(game:HttpGet(SCRIPT_URL))()
+			end)
+			eleNotify("Azan ml hub v2", ok and "Script loaded" or "Script failed")
+		end)
+	end)
+
+	tSet:AddHeading("Servers")
+	for _, name in ipairs({ "Rejoin", "Server Hop", "Join Small Server" }) do
+		tSet:AddButton(name, function()
+			if ele.busy then return end
+			ele.busy = true
+			task.spawn(function()
+				local ok, result = pcall(serverTools.actions[name])
+				if not ok then
+					warn("[Azan ML hub] " .. name .. ": " .. tostring(result))
+					eleNotify(name, "Failed, try again")
+					ele.busy = false
+				elseif result then
+					eleNotify(name, tostring(result))
+					ele.busy = false
+				else
+					eleNotify(name, "Teleporting...")
+					task.wait(10)   -- still here after 10s = it didn't work
+					ele.busy = false
+				end
+			end)
+		end)
+	end
+	table.insert(ele.conns, game:GetService("TeleportService").TeleportInitFailed:Connect(function(player)
+		if player == lp then
+			ele.busy = false
+			eleNotify("Teleport", "Failed, try again")
+		end
+	end))
+
+	tSet:AddHeading("Interface")
+	tSet:AddButton("Floating buttons...", pins.openPanel)
+	tSet:AddButton("Switch to the normal UI", function()
+		config.elerium = false
+		saveConfig()
+		task.defer(function()
+			ele.destroy()
+			buildHub(1, nil, true)
+		end)
+	end)
+	tSet:AddButton("Unload Hub", function()
+		if env.AzanMLStop then env.AzanMLStop() end
+	end)
+
+	-- Credit
+	tCredit:AddHeading("This Hub Was Made By Azan")
+
+	-- Fly key (the Elerium window handles its own show / hide key: RightShift)
+	table.insert(ele.conns, UIS.InputBegan:Connect(function(input, gp)
+		if gp then return end
+		if input.KeyCode == FLY_KEY then
+			setFly(not state.fly)
+		end
+	end))
+end
+
+-- opens the Elerium UI; if the library can't be loaded, falls back to the normal UI
+function ele.build()
+	local ok, lib = pcall(function()
+		return loadstring(game:HttpGet(ele.URL .. "?cache=" .. tostring(os.time()), true))()
+	end)
+	if not ok or type(lib) ~= "table" or type(lib.AddWindow) ~= "function" then
+		warn("[Azan ML hub] could not load the Elerium UI: " .. tostring(lib))
+		eleNotify("Elerium UI", "Could not load it, using the normal UI")
+		config.elerium = false
+		saveConfig()
+		buildHub(1)
+		return
+	end
+	ele.lib = lib
+	ele.guard = 1
+	local built, err = pcall(ele.buildTabs, lib)
+	ele.guard = 0
+	if not built then
+		warn("[Azan ML hub] Elerium UI failed: " .. tostring(err))
+		ele.destroy()
+		eleNotify("Elerium UI", "It failed to open, using the normal UI")
+		config.elerium = false
+		saveConfig()
+		buildHub(1)
+	end
+end
+
+function ele.start()
+	pins.rebuild()   -- show the floating buttons you pinned last time
+	if config.elerium then
+		ele.build()
+	else
+		buildHub(1)
+	end
+end
+
+local function showKeyPrompt(onOk)
+	local box = make("Frame", {
+		Size = UDim2.new(0, 270, 0, 262),
+		Position = UDim2.new(0.5, -135, 0.5, -131),
+		BorderSizePixel = 0,
+	}, gui)
+	cosmicPanel(box, 28)
+
+	label(box, "Azan ML hub", UDim2.new(0, 0, 0, 10), UDim2.new(1, 0, 0, 26), 22, Color3.new(1, 1, 1), Enum.TextXAlignment.Center).Font = Enum.Font.SourceSansBold
+	label(box, "Enter the key to continue", UDim2.new(0, 0, 0, 38), UDim2.new(1, 0, 0, 18), 15, GREY, Enum.TextXAlignment.Center)
+
+	local input = make("TextBox", {
+		Position = UDim2.new(0, 20, 0, 64),
+		Size = UDim2.new(1, -40, 0, 32),
+		BackgroundColor3 = INPUT,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = "Key",
+		PlaceholderColor3 = Color3.fromRGB(90, 100, 125),
+		Font = Enum.Font.SourceSansBold,
+		TextSize = 20,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = "",
+	}, box)
+	make("UICorner", { CornerRadius = UDim.new(0, 5) }, input)
+
+	local msg = label(box, "", UDim2.new(0, 0, 0, 100), UDim2.new(1, 0, 0, 16), 15, Color3.fromRGB(205, 100, 115), Enum.TextXAlignment.Center)
+
+	local go = button(box, "Check key", UDim2.new(0, 20, 0, 122), UDim2.new(1, -40, 0, 34))
+	go.BackgroundColor3 = ON_COL
+	go.TextSize = 18
+
+	label(box, "Join the Discord to get key", UDim2.new(0, 0, 0, 166), UDim2.new(1, 0, 0, 18), 16, TEXT, Enum.TextXAlignment.Center)
+
+	local discord = button(box, "Join Discord", UDim2.new(0, 20, 0, 190), UDim2.new(1, -40, 0, 34))
+	discord.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+	discord.TextSize = 18
+
+	-- the link is also shown, in case your executor can't copy it
+	make("TextBox", {
+		Position = UDim2.new(0, 10, 0, 232),
+		Size = UDim2.new(1, -20, 0, 20),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		TextEditable = false,
+		Font = Enum.Font.SourceSans,
+		TextSize = 14,
+		TextColor3 = GREY,
+		Text = DISCORD_LINK,
+	}, box)
+
+	discord.MouseButton1Click:Connect(function()
+		local copy = setclipboard or toclipboard
+		local ok = copy and pcall(copy, DISCORD_LINK)
+		discord.Text = ok and "Link copied!" or "Copy the link below"
+		task.delay(2, function()
+			if discord.Parent then discord.Text = "Join Discord" end
+		end)
+	end)
+
+	local kicking = false
+	local function check()
+		if validKeys[clean(input.Text)] then
+			box:Destroy()
+			onOk()
+		elseif not kicking then
+			kicking = true
+			msg.Text = "Wrong key"
+			task.wait(0.1)
+			lp:Kick("Wrong key")
+		end
+	end
+	go.MouseButton1Click:Connect(check)
+	input.FocusLost:Connect(function(enter)
+		if enter then check() end
+	end)
+
+	makeDraggable(box, box)
+end
+
+-- ===== start =====
+if USE_KEY_SYSTEM then
+	showKeyPrompt(ele.start)
+else
+	ele.start()
+end
