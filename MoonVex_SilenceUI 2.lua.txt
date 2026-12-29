@@ -1620,246 +1620,597 @@ end)
 -- BOSS TAB
 -- ============================================
 local Boss = window:AddTab("Boss")
-Boss:AddLabel("👹 Boss Farming:")
-Boss.StatusLabel = Boss:AddLabel("Status: Waiting for Boss")
-Boss.BossLabel = Boss:AddLabel("Boss: None")
-Boss.HealthLabel = Boss:AddLabel("Health: 0 / 0")
-Boss.NextBossLabel = Boss:AddLabel("Next Boss: N/A")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local LocalPlayer = Players.LocalPlayer
 
-Boss.Data = {
-    Running = false,
-    Generation = 0,
-    ContinueTraining = true,
-    Phase = "Waiting",
-    PunchInterval = 0.3,
-    LastPunch = 0,
-    AttackSequence = nil,
-    EvadeUntil = 0,
-    EvadeDistance = 230,
-    PunchBehindDistance = 45,
-    StompHealthThreshold = 0.35,
-    DodgeStomps = false
+local COLORS = {
+	Blue = Color3.fromHex("0088FF"),
+	Cyan = Color3.fromHex("00C0E8"),
+	Green = Color3.fromHex("34C759"),
+	Orange = Color3.fromHex("FF8D28"),
+	Red = Color3.fromHex("FF383C"),
+	Yellow = Color3.fromHex("FFB800"),
+	Purple = Color3.fromHex("6155F5"),
 }
 
-local function formatNumberBoss(num)
-    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
-    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
-    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
-    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
-    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
-    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
-    return string.format("%.0f", num)
+local function safeWait(parent, name, timeout)
+	if not parent then return nil end
+	local found = parent:FindFirstChild(name)
+	if found then return found end
+	local ok, res = pcall(function()
+		return parent:WaitForChild(name, timeout or 5)
+	end)
+	return ok and res or nil
 end
 
-local function findActiveBoss()
-    local model, stats, health, maxHealth, hitbox
-    pcall(function()
-        for _, candidate in ipairs(CollectionService:GetTagged("BossEventBoss")) do
-            if candidate:IsA("Model") and candidate:IsDescendantOf(workspace) then model = candidate; break end
-        end
-        if not model then
-            local events = workspace:FindFirstChild("Events")
-            local bossFolder = events and (events:FindFirstChild("BossEvent") or events:FindFirstChild("BossArena"))
-            if bossFolder then
-                for _, candidate in ipairs(bossFolder:GetDescendants()) do
-                    if candidate:IsA("Model") then
-                        local hasHitbox = candidate:FindFirstChild("BossDamageHitbox", true)
-                        local hasTag = CollectionService:HasTag(candidate, "BossEventBoss")
-                        if hasHitbox or hasTag then model = candidate; break end
-                    end
-                end
-            end
-        end
-        if not model then return end
-        stats = model:FindFirstChild("stats")
-        health = stats and stats:FindFirstChild("Health")
-        maxHealth = stats and stats:FindFirstChild("MaxHealth")
-        hitbox = model:FindFirstChild("BossDamageHitbox", true)
-        if not hitbox or not hitbox:IsA("BasePart") then model = nil; return end
-    end)
-    if not model then return nil end
-    return model, health, maxHealth, hitbox
+local function safeRequire(path)
+	local ok, mod = pcall(function()
+		local cur = ReplicatedStorage
+		for part in string.gmatch(path, "[^/]+") do
+			cur = cur:WaitForChild(part, 3)
+		end
+		return require(cur)
+	end)
+	return ok and mod or nil
 end
 
-local function getBossHeadPosition(model, hitbox)
-    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
-    if head and head:IsA("BasePart") then return head.Position end
-    if head and head:IsA("Bone") then return head.WorldPosition end
-    return hitbox.Position + Vector3.new(0, hitbox.Size.Y * 0.35, 0)
+local Events = safeWait(ReplicatedStorage, "rEvents", 8)
+local Shared = safeWait(ReplicatedStorage, "shared", 8)
+
+local Remotes = {
+	EquipPet = Events and safeWait(Events, "equipPetEvent", 5),
+	Body = Events and safeWait(Events, "changeSpeedSizeRemote", 5),
+	Muscle = safeWait(LocalPlayer, "muscleEvent", 8),
+}
+
+local Game = {
+	Bosses = Shared and safeRequire("shared/config/BossEventConfig") or nil,
+	AlienBosses = Shared and safeRequire("shared/config/AlienBossConfig") or nil,
+	ChristmasBosses = Shared and safeRequire("shared/config/ChristmasBossConfig") or nil,
+}
+
+local NUMBER_SUFFIXES = {
+	{ 1e33, "Dc" }, { 1e30, "No" }, { 1e27, "Oc" }, { 1e24, "Sp" }, { 1e21, "Sx" },
+	{ 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" },
+}
+
+local function formatShort(v)
+	local s = math.abs(v)
+	for _, x in ipairs(NUMBER_SUFFIXES) do
+		if s >= x[1] then
+			return (string.format("%.2f%s", v / x[1], x[2]):gsub("%.?0+(%a)$", "%1"))
+		end
+	end
+	return tostring(math.floor(v))
 end
 
-local function evadeAttack(model, hitbox, root, humanoid)
-    local sequence = model:GetAttribute("BossAttackSequence")
-    local attackKind = model:GetAttribute("BossAttackKind")
-    local attackCFrame = model:GetAttribute("BossAttackCFrame")
-    local impactTime = model:GetAttribute("BossAttackImpactTime")
-    if typeof(sequence) == "number" and sequence ~= Boss.Data.AttackSequence then
-        Boss.Data.AttackSequence = sequence
-        if typeof(attackKind) == "string" and typeof(attackCFrame) == "CFrame" and typeof(impactTime) == "number" then
-            Boss.Data.EvadeUntil = os.clock() + 0.6
-        end
-    end
-    if typeof(attackCFrame) ~= "CFrame" or os.clock() > Boss.Data.EvadeUntil then return end
-    attackKind = string.lower(tostring(attackKind or ""))
-    if string.find(attackKind, "punch", 1, true) then
-        local center = getBossHeadPosition(model, hitbox)
-        local direction = Vector3.new(attackCFrame.LookVector.X, 0, attackCFrame.LookVector.Z)
-        if direction.Magnitude < 1 then direction = Vector3.new(hitbox.CFrame.LookVector.X, 0, hitbox.CFrame.LookVector.Z) end
-        if direction.Magnitude < 1 then direction = Vector3.new(0, 0, 1) end
-        local safePosition = center - direction.Unit * Boss.Data.PunchBehindDistance
-        root.CFrame = CFrame.lookAt(safePosition, center)
-        root.AssemblyLinearVelocity = Vector3.zero
-        Boss.StatusLabel.Text = "Status: Dodging Punch"
-        return "Punch"
-    end
-    if not string.find(attackKind, "stomp", 1, true) then return end
-    if humanoid.Health / math.max(humanoid.MaxHealth, 1) <= Boss.Data.StompHealthThreshold then
-        Boss.Data.DodgeStomps = true
-    end
-    if not Boss.Data.DodgeStomps then return end
-    local direction = Vector3.new(root.Position.X - attackCFrame.Position.X, 0, root.Position.Z - attackCFrame.Position.Z)
-    if direction.Magnitude < 1 then direction = Vector3.new(-attackCFrame.LookVector.X, 0, -attackCFrame.LookVector.Z) end
-    if direction.Magnitude < 1 then direction = Vector3.new(1, 0, 0) end
-    direction = direction.Unit
-    local safePosition = attackCFrame.Position + direction * Boss.Data.EvadeDistance + Vector3.new(0, 18, 0)
-    root.CFrame = CFrame.lookAt(safePosition, attackCFrame.Position)
-    root.AssemblyLinearVelocity = Vector3.zero
-    Boss.StatusLabel.Text = "Status: Dodging Stomp"
-    return "Stomp"
+local function formatDuration(sec)
+	sec = math.max(0, math.floor(sec))
+	local clock = string.format("%02d:%02d:%02d", sec % 86400 // 3600, sec % 3600 // 60, sec % 60)
+	return sec >= 86400 and `{sec // 86400}d {clock}` or clock
 end
 
-local function attackBoss(model, health, maxHealth, hitbox)
-    local character = LocalPlayer.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not root or not humanoid or humanoid.Health <= 0 then return end
-    local evadeMode = evadeAttack(model, hitbox, root, humanoid)
-    if evadeMode == "Stomp" then return end
-    local punch = character:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
-    if punch and punch.Parent ~= character then pcall(function() humanoid:EquipTool(punch) end) end
-    local leftHand = character:FindFirstChild("LeftHand")
-    local rightHand = character:FindFirstChild("RightHand")
-    local center = getBossHeadPosition(model, hitbox)
-    if evadeMode ~= "Punch" then root.CFrame = CFrame.lookAt(center, center + hitbox.CFrame.LookVector) end
-    root.AssemblyLinearVelocity = Vector3.zero
-    pcall(function()
-        if leftHand then firetouchinterest(hitbox, leftHand, 0); firetouchinterest(hitbox, leftHand, 1) end
-        if rightHand then firetouchinterest(hitbox, rightHand, 0); firetouchinterest(hitbox, rightHand, 1) end
-    end)
-    if os.clock() - Boss.Data.LastPunch >= Boss.Data.PunchInterval then
-        Boss.Data.LastPunch = os.clock()
-        pcall(function()
-            LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
-            LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
-            if punch then punch:Activate() end
-        end)
-    end
-    Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-    Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
+local function isAlive()
+	local c = LocalPlayer.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	return h and h.Health > 0 and r and c, h, r
 end
 
-local function collectChest(generation)
-    Boss.StatusLabel.Text = "Status: Waiting for Chest"
-    local startedAt = os.clock()
-    local chest, prompt, part
-    repeat
-        pcall(function()
-            for _, candidate in ipairs(CollectionService:GetTagged("BossEventChest")) do
-                if candidate:IsDescendantOf(workspace) then chest = candidate; break end
-            end
-            if not chest then chest = workspace:FindFirstChild("BossChest", true) end
-            if chest then
-                prompt = chest:FindFirstChild("bossChestPrompt", true)
-                part = prompt and prompt.Parent or (chest:IsA("Model") and (chest.PrimaryPart or chest:FindFirstChildWhichIsA("BasePart", true))) or chest
-            end
-        end)
-        if chest and chest:GetAttribute("BossChestEmerging") ~= true then break end
-        task.wait(0.1)
-    until not Boss.Data.Running or Boss.Data.Generation ~= generation or os.clock() - startedAt >= 12
-    if not chest or not part then return end
-    Boss.StatusLabel.Text = "Status: Collecting Chest"
-    startedAt = os.clock()
-    repeat
-        local character = LocalPlayer.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        if root and chest.Parent and part.Parent then
-            pcall(function()
-                root.CFrame = CFrame.lookAt(part.Position + Vector3.new(0, 3, 4), part.Position)
-                root.AssemblyLinearVelocity = Vector3.zero
-            end)
-            task.wait(0.15)
-            if prompt and prompt.Parent then pcall(function() fireproximityprompt(prompt) end) end
-        end
-        task.wait(0.25)
-    until not Boss.Data.Running or Boss.Data.Generation ~= generation or LocalPlayer:GetAttribute("BossChestPending") == false or not chest.Parent or os.clock() - startedAt >= 12
+local function setLabel(label, text)
+	if not label then return end
+	text = tostring(text or "")
+	if type(label.SetTitle) == "function" then
+		pcall(label.SetTitle, label, text)
+	elseif type(label.SetValue) == "function" then
+		pcall(label.SetValue, label, text)
+	end
 end
 
-Boss.ContinueSwitch = Boss:AddSwitch("Continue Farming after Boss Kill", function(state) Boss.Data.ContinueTraining = state end)
-Boss.ContinueSwitch:Set(true)
+local Webhook = {
+	Kinds = { "Boss Spawned", "Chest Rewards", "Boss Despawned" },
+	Messages = { "Boss Spawned", "Chest Rewards", "Boss Despawned" },
+	Link = nil,
+	IsEnabled = false,
+}
 
-task.spawn(function()
-    while true do
-        pcall(function()
-            local model, health, maxHealth, hitbox = findActiveBoss()
-            if model then
-                Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-                Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
-                Boss.NextBossLabel.Text = "Next Boss: Current boss active"
-            else
-                Boss.BossLabel.Text = "Boss: None"
-                Boss.HealthLabel.Text = "Health: 0 / 0"
-                local nextTime = workspace:GetAttribute("BossSpawnNextTime")
-                if typeof(nextTime) == "number" then
-                    local countdown = math.max(0, math.floor(nextTime - workspace:GetServerTimeNow()))
-                    Boss.NextBossLabel.Text = string.format("Next Boss: %dh %dmin %ds", math.floor(countdown/3600), math.floor((countdown%3600)/60), countdown%60)
-                else
-                    Boss.NextBossLabel.Text = "Next Boss: N/A"
-                end
-            end
-        end)
-        task.wait(0.25)
-    end
-end)
+function Webhook:SetLink(text)
+	local link = tostring(text or ""):match("^%s*(.-)%s*$")
+	local host, path = link:match("^https://([^/]+)(/api/webhooks/%d+/[%w_%-]+)$")
+	self.Link = (host == "discord.com" or host == "discordapp.com") and `https://{host}{path}` or nil
+	return self.Link ~= nil or link == ""
+end
 
-Boss.AutoFarmSwitch = Boss:AddSwitch("Auto Farm Boss", function(state)
-    Boss.Data.Running = state
-    Boss.Data.Generation = Boss.Data.Generation + 1
-    if not state then Boss.StatusLabel.Text = "Status: Disabled"; return end
-    local generation = Boss.Data.Generation
-    task.spawn(function()
-        local wasFighting = false
-        while Boss.Data.Running and Boss.Data.Generation == generation do
-            pcall(function()
-                local model, health, maxHealth, hitbox = findActiveBoss()
-                if model then
-                    if not wasFighting then
-                        wasFighting = true
-                        Boss.Data.AttackSequence = nil
-                        Boss.Data.EvadeUntil = 0
-                        Boss.Data.DodgeStomps = false
-                    end
-                    local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-                    if humanoid and humanoid.Health > 0 then
-                        Boss.StatusLabel.Text = "Status: Fighting"
-                        attackBoss(model, health, maxHealth, hitbox)
-                    else
-                        Boss.StatusLabel.Text = "Status: Waiting for Respawn"
-                    end
-                elseif wasFighting then
-                    wasFighting = false
-                    pcall(function() collectChest(generation) end)
-                    Boss.BossLabel.Text = "Boss: None"
-                    Boss.HealthLabel.Text = "Health: 0 / 0"
-                    Boss.StatusLabel.Text = "Status: Waiting for Boss"
-                else
-                    Boss.StatusLabel.Text = "Status: Waiting for Boss"
-                end
-            end)
-            task.wait(wasFighting and 0.03 or 0.25)
-        end
-    end)
-end)
+function Webhook:SetEnabled(e)
+	self.IsEnabled = e
+end
 
+function Webhook:Send(kind, title, text, color)
+	if not self.Link then return end
+	if kind and not (self.IsEnabled and table.find(self.Messages, kind)) then return end
+	local send = request or http_request or (type(http) == "table" and http.request)
+	if type(send) ~= "function" then return end
+	pcall(send, {
+		Url = self.Link,
+		Method = "POST",
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = HttpService:JSONEncode({
+			embeds = {{
+				title = title,
+				description = text,
+				color = color and tonumber(color:ToHex(), 16) or 0x34C759,
+			}},
+		}),
+	})
+end
+
+local Body = {}
+function Body:Set(size, speed)
+	if not Remotes.Body then return end
+	pcall(Remotes.Body.InvokeServer, Remotes.Body, "changeSize", size)
+	if speed then pcall(Remotes.Body.InvokeServer, Remotes.Body, "changeSpeed", speed) end
+end
+
+local Pets = { Backup = nil, LastSwapAt = 0 }
+function Pets:Equipped()
+	local map, list = {}, {}
+	local eq = LocalPlayer:FindFirstChild("equippedPets")
+	if not eq then return map, list end
+	for _, s in ipairs(eq:GetChildren()) do
+		local r = s:FindFirstChild("petReference")
+		if r and r.Value then
+			map[r.Value] = true
+			table.insert(list, r.Value)
+		end
+	end
+	return map, list
+end
+
+function Pets:CaptureBackup()
+	if self.Backup then return end
+	local _, list = self:Equipped()
+	if #list > 0 then self.Backup = list end
+end
+
+function Pets:RestoreBackup()
+	if not self.Backup or #self.Backup == 0 then return end
+	self:Swap(self.Backup, true)
+	self.Backup = nil
+end
+
+function Pets:ForPerk(perk)
+	local out = {}
+	local pf = LocalPlayer:FindFirstChild("petsFolder")
+	if not pf then return out end
+	local list = {}
+	for _, rarity in ipairs(pf:GetChildren()) do
+		for _, pet in ipairs(rarity:GetChildren()) do
+			local perks = pet:FindFirstChild("perksFolder")
+			local valObj = perks and perks:FindFirstChild(perk == "Boss" and "bossDamagePercent" or perk)
+			local val = valObj and valObj.Value or 0
+			if val > 0 then
+				table.insert(list, { Pet = pet, Val = val })
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.Val > b.Val end)
+	for i = 1, math.min(8, #list) do
+		table.insert(out, list[i].Pet)
+	end
+	return out
+end
+
+function Pets:Swap(pets, force)
+	if not Remotes.EquipPet or not pets or #pets == 0 then return end
+	if not force and (os.clock() - self.LastSwapAt) < 1.5 then return end
+	local eq = self:Equipped()
+	local same = true
+	for _, p in ipairs(pets) do
+		if not eq[p] then same = false; break end
+	end
+	if same and not force then return end
+	self.LastSwapAt = os.clock()
+	for p in pairs(eq) do
+		if not table.find(pets, p) then
+			pcall(Remotes.EquipPet.FireServer, Remotes.EquipPet, "unequipPet", p)
+			task.wait(0.03)
+		end
+	end
+	for _, p in ipairs(pets) do
+		if not eq[p] then
+			pcall(Remotes.EquipPet.FireServer, Remotes.EquipPet, "equipPet", p)
+			task.wait(0.03)
+		end
+	end
+end
+
+local function punchPart(part)
+	local char, hum = isAlive()
+	if not char then return end
+	local tool = char:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+	if tool and tool.Parent ~= char then
+		pcall(function() hum:EquipTool(tool) end)
+	end
+	for _, n in ipairs({ "RightHand", "LeftHand" }) do
+		local h = char:FindFirstChild(n)
+		if h and part and typeof(firetouchinterest) == "function" then
+			pcall(firetouchinterest, part, h, 0)
+			pcall(firetouchinterest, part, h, 1)
+		end
+	end
+	if Remotes.Muscle then
+		pcall(Remotes.Muscle.FireServer, Remotes.Muscle, "punch", "rightHand")
+		pcall(Remotes.Muscle.FireServer, Remotes.Muscle, "punch", "leftHand")
+	end
+	if tool then pcall(function() tool:Activate() end) end
+end
+
+local Bosses = {
+	Enabled = false,
+	PowerEnabled = false,
+	UseBestPets = true,
+	RestorePetsOnStop = true,
+	GrowsBody = true,
+	OpensChests = true,
+	LongestFight = 8,
+	Selected = {},
+	Target = nil,
+	ActiveKey = nil,
+	FightStartedAt = 0,
+	Thread = nil,
+	PowerThread = nil,
+}
+
+function Bosses:Titles()
+	local t = {}
+	for _, tier in ipairs(Game.Bosses and Game.Bosses.RARITIES or {}) do
+		table.insert(t, tier.DisplayName)
+	end
+	for _, cfg in ipairs({ Game.AlienBosses, Game.ChristmasBosses }) do
+		if cfg and cfg.ENABLED then
+			for _, info in ipairs(cfg.BOSSES or {}) do
+				table.insert(t, info.DisplayName)
+			end
+		end
+	end
+	return t
+end
+
+for _, title in ipairs(Bosses:Titles()) do
+	Bosses.Selected[title] = true
+end
+
+function Bosses:Pick()
+	if Game.Bosses and workspace:GetAttribute(Game.Bosses.ATTR_ACTIVE) then
+		local idx = workspace:GetAttribute(Game.Bosses.ATTR_RARITY)
+		local tier = Game.Bosses.RARITIES and Game.Bosses.RARITIES[idx]
+		if tier and self.Selected[tier.DisplayName] then
+			for _, m in ipairs(CollectionService:GetTagged(Game.Bosses.BOSS_TAG)) do
+				if m:IsDescendantOf(workspace) then
+					return {
+						Model = m,
+						Title = tier.DisplayName,
+						Key = tostring(idx) .. ":" .. tostring(m:GetDebugId()),
+						Health = function() return workspace:GetAttribute(Game.Bosses.ATTR_HEALTH) or 0 end,
+						MaxHealth = workspace:GetAttribute(Game.Bosses.ATTR_MAX_HEALTH) or tier.MaxHealth,
+					}
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function Bosses:DescribeTarget()
+	local b = self.Target or self:Pick()
+	if not b then return "None", "None" end
+	local hp, maxHp = b.Health(), math.max(b.MaxHealth, 1)
+	return b.Title, `{formatShort(hp)} of {formatShort(maxHp)} ({math.ceil(hp / maxHp * 100)}%)`
+end
+
+function Bosses:DescribeNext()
+	if not Game.Bosses then return "Unknown" end
+	if workspace:GetAttribute(Game.Bosses.ATTR_ACTIVE) then
+		return `{workspace:GetAttribute(Game.Bosses.ATTR_DISPLAY_NAME) or "Boss"} is here`
+	end
+	local t = workspace:GetAttribute(Game.Bosses.ATTR_NEXT_TIME)
+	return t and formatDuration(math.max(t - workspace:GetServerTimeNow(), 0)) or "Unknown"
+end
+
+function Bosses:Power()
+	return LocalPlayer:GetAttribute("ChristmasPower") or 0
+end
+
+function Bosses:DescribePower()
+	return formatShort(self:Power())
+end
+
+function Bosses:Fight(boss)
+	if self.ActiveKey ~= boss.Key then
+		self.ActiveKey = boss.Key
+		self.FightStartedAt = os.clock()
+		Webhook:Send("Boss Spawned", "Boss Spawned", `**{boss.Title}** appeared!`, COLORS.Purple)
+	end
+
+	if self.GrowsBody and Game.Bosses then
+		Body:Set(Game.Bosses.ARENA_PLAYER_SIZE_CAP, Game.Bosses.ARENA_PLAYER_SPEED_CAP)
+	end
+
+	if self.UseBestPets then
+		Pets:CaptureBackup()
+		local pets = Pets:ForPerk("Boss")
+		if #pets > 0 then Pets:Swap(pets) end
+	end
+
+	local hitbox = boss.Model:FindFirstChild(Game.Bosses and Game.Bosses.BOSS_DAMAGE_HITBOX_NAME or "BossDamageHitbox", true)
+	local maxFightSec = (self.LongestFight or 8) * 60
+
+	while self.Enabled and boss.Model.Parent and boss.Health() > 0 do
+		if (os.clock() - self.FightStartedAt) >= maxFightSec then break end
+		local char, _, root = isAlive()
+		if char and root and hitbox then
+			root.CFrame = hitbox.CFrame * CFrame.new(0, 0, 8)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			punchPart(hitbox)
+		end
+		task.wait(0.25)
+	end
+
+	local opened = 0
+	if self.OpensChests then
+		for _, chest in ipairs(CollectionService:GetTagged(Game.Bosses and Game.Bosses.CHEST_TAG or "BossEventChest")) do
+			if chest:IsDescendantOf(workspace) then
+				local char, _, root = isAlive()
+				if char and root then
+					root.CFrame = chest:GetPivot() * CFrame.new(0, 3, 4)
+					local prompt = chest:FindFirstChildWhichIsA("ProximityPrompt", true)
+					if prompt and type(fireproximityprompt) == "function" then
+						pcall(fireproximityprompt, prompt)
+						opened += 1
+					end
+				end
+			end
+		end
+	end
+
+	if opened > 0 then
+		Webhook:Send("Chest Rewards", "Chest Rewards", `Opened **{opened}** chest(s) after **{boss.Title}**.`, COLORS.Yellow)
+	end
+
+	if not boss.Model.Parent or boss.Health() <= 0 then
+		Webhook:Send("Boss Despawned", "Boss Defeated / Despawned", `**{boss.Title}** is down.`, COLORS.Green)
+		self.ActiveKey = nil
+	end
+end
+
+function Bosses:SetAutoBoss(enabled)
+	self.Enabled = enabled
+	if self.Thread then
+		pcall(task.cancel, self.Thread)
+		self.Thread = nil
+	end
+	if not enabled then
+		self.Target = nil
+		if self.RestorePetsOnStop then Pets:RestoreBackup() end
+		return
+	end
+	self.Thread = task.spawn(function()
+		while self.Enabled do
+			local b = self:Pick()
+			if b then
+				self.Target = b
+				pcall(function() self:Fight(b) end)
+				self.Target = nil
+			end
+			task.wait(0.2)
+		end
+	end)
+end
+
+function Bosses:SetPowerFarm(enabled)
+	self.PowerEnabled = enabled
+	if self.PowerThread then
+		pcall(task.cancel, self.PowerThread)
+		self.PowerThread = nil
+	end
+	if not enabled then return end
+	self.PowerThread = task.spawn(function()
+		while self.PowerEnabled do
+			if Remotes.Muscle and Remotes.Muscle:IsA("RemoteEvent") then
+				pcall(Remotes.Muscle.FireServer, Remotes.Muscle, "rep")
+			end
+			task.wait(0.05)
+		end
+	end)
+end
+
+local tabs = tabs or {}
+local BossesTab = window:Tab({
+	Title = "Bosses",
+	Icon = "skull",
+	Color = COLORS.Purple,
+})
+tabs.Bosses = BossesTab
+
+do
+	local BossSection = BossesTab:Section({ Title = "Auto Boss" })
+	local BossLabel = BossSection:Label({ Title = "Boss: None", Icon = "skull", Color = COLORS.Purple })
+	local HealthLabel = BossSection:Label({ Title = "Health: None", Icon = "heart", Color = COLORS.Red })
+	local NextLabel = BossSection:Label({ Title = "Next Boss: Unknown", Icon = "clock", Color = COLORS.Orange })
+
+	BossSection:Dropdown({
+		Title = "Bosses",
+		Icon = "list-checks",
+		Color = COLORS.Purple,
+		Values = Bosses:Titles(),
+		Default = Bosses:Titles(),
+		Multi = true,
+		Callback = function(titles)
+			table.clear(Bosses.Selected)
+			for _, t in ipairs(titles or {}) do
+				Bosses.Selected[t] = true
+			end
+		end,
+	})
+
+	BossSection:Switch({
+		Title = "Max Size and Speed",
+		Icon = "maximize-2",
+		Color = COLORS.Orange,
+		Default = true,
+		Callback = function(e)
+			Bosses.GrowsBody = e
+		end,
+	})
+
+	BossSection:Switch({
+		Title = "Best Boss Pets",
+		Icon = "paw-print",
+		Color = COLORS.Cyan,
+		Default = true,
+		Callback = function(e)
+			Bosses.UseBestPets = e
+		end,
+	})
+
+	BossSection:Button({
+		Title = "Equip Best Boss Pets",
+		Flag = false,
+		Callback = function()
+			local pets = Pets:ForPerk("Boss")
+			if #pets > 0 then
+				Pets:Swap(pets, true)
+			end
+		end,
+	})
+
+	BossSection:Button({
+		Title = "Restore Backup Pets",
+		Flag = false,
+		Callback = function()
+			Pets:RestoreBackup()
+		end,
+	})
+
+	BossSection:Switch({
+		Title = "Open Chests",
+		Icon = "package-open",
+		Color = COLORS.Yellow,
+		Default = true,
+		Callback = function(e)
+			Bosses.OpensChests = e
+		end,
+	})
+
+	BossSection:Switch({
+		Title = "Auto Boss",
+		Icon = "swords",
+		Color = COLORS.Red,
+		Callback = function(e)
+			Bosses:SetAutoBoss(e)
+		end,
+	})
+
+	if Game.ChristmasBosses and Game.ChristmasBosses.ENABLED then
+		local ChristmasSection = BossesTab:Section({ Title = "Christmas Bosses" })
+		local PowerLabel = ChristmasSection:Label({ Title = "Power: 0", Icon = "snowflake", Color = COLORS.Cyan })
+
+		ChristmasSection:Slider({
+			Title = "Longest Fight",
+			Icon = "timer",
+			Color = COLORS.Orange,
+			Min = 1,
+			Max = 30,
+			Step = 1,
+			Suffix = " min",
+			Default = 8,
+			Callback = function(m)
+				Bosses.LongestFight = m
+			end,
+		})
+
+		ChristmasSection:Switch({
+			Title = "Train up required Christmas Power",
+			Icon = "dumbbell",
+			Color = COLORS.Green,
+			Callback = function(e)
+				Bosses:SetPowerFarm(e)
+			end,
+		})
+
+		task.spawn(function()
+			while true do
+				if not window.Minimized and (window.Searching or window.Selected == BossesTab) then
+					setLabel(PowerLabel, "Power: " .. Bosses:DescribePower())
+				end
+				task.wait(0.5)
+			end
+		end)
+	end
+
+	local DiscordSection = BossesTab:Section({
+		Title = "Discord Messages",
+		Description = "Create a webhook in your Discord channel settings and paste its link here.",
+	})
+
+	DiscordSection:Textbox({
+		Title = "Webhook Link",
+		Icon = "link",
+		Color = COLORS.Blue,
+		Placeholder = "https://discord.com/api/webhooks/...",
+		Save = true,
+		Callback = function(t)
+			Webhook:SetLink(t)
+		end,
+	})
+
+	DiscordSection:Dropdown({
+		Title = "Messages",
+		Icon = "message-circle",
+		Color = COLORS.Purple,
+		Values = Webhook.Kinds,
+		Default = Webhook.Kinds,
+		Multi = true,
+		Save = true,
+		Callback = function(k)
+			Webhook.Messages = k
+		end,
+	})
+
+	DiscordSection:Switch({
+		Title = "Enabled",
+		Icon = "power",
+		Color = COLORS.Green,
+		Save = true,
+		Callback = function(e)
+			Webhook:SetEnabled(e)
+		end,
+	})
+
+	DiscordSection:Button({
+		Title = "Send Test Message",
+		Flag = false,
+		Callback = function()
+			Webhook:Send(nil, "Works", nil, COLORS.Green)
+		end,
+	})
+
+	task.spawn(function()
+		while true do
+			if not window.Minimized and (window.Searching or window.Selected == BossesTab) then
+				local title, hp = Bosses:DescribeTarget()
+				setLabel(BossLabel, "Boss: " .. title)
+				setLabel(HealthLabel, "Health: " .. hp)
+				setLabel(NextLabel, "Next Boss: " .. Bosses:DescribeNext())
+			end
+			task.wait(0.5)
+		end
+	end)
+end
 -- ============================================
 -- FAST FARM TAB
 -- ============================================
