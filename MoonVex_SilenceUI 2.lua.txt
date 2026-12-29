@@ -1866,403 +1866,682 @@ end)
 -- ============================================
 -- FAST FARM TAB
 -- ============================================
-local FastFarming = window:AddTab("Fast Farm")
-
--- Eksik olan formatNumber fonksiyonu eklendi
-local function formatNumber(num)
-    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
-    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
-    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
-    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
-    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
-    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
-    return string.format("%.0f", num)
-end
-
-local leaderstats = LocalPlayer:WaitForChild("leaderstats")
-local strengthStat = leaderstats:WaitForChild("Strength")
-local rebirthsStat = leaderstats:WaitForChild("Rebirths")
-local durabilityStat = LocalPlayer:WaitForChild("Durability")
-
-local isRebirthActive = false
-local isStrengthActive = false
-local repSpeed = 462
-local rebirthSpeed = 10
-local lastRebirthRequest = 0
-local rebirthStartTime = 0
-local rebirthTotalTime = 0
-local rebirthGained = 0
-local lastRebirthCount = rebirthsStat.Value
-local strengthStartTime = 0
-local strengthTotalTime = 0
-local strengthGained = 0
-local lastStrength = strengthStat.Value
-
-FastFarming:AddLabel("👑 Fast Rebirth")
-local rebStatus = FastFarming:AddLabel("Status: Inactive"); rebStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
-local rebRuntime = FastFarming:AddLabel("Runtime: 0d 0h 0m 0s")
-local rebStats = FastFarming:AddLabel("Rebirths: " .. formatNumber(rebirthsStat.Value) .. " | Gained: 0")
-local rebPace = FastFarming:AddLabel("Pace: -- / Min | -- / Hour | -- / Day | -- / Week")
-local rebAverage = FastFarming:AddLabel("Average: -- / Min | -- / Hour | -- / Day | -- / Week")
-
--- FastStrengthToggle'ı önceden tanımla (nil referans hatasını önlemek için)
-local FastStrengthToggle
-
-local rebToggle = FastFarming:AddSwitch("⚡ Fast Rebirth", function(state)
-    isRebirthActive = state
-    if state then
-        if isStrengthActive and FastStrengthToggle then FastStrengthToggle:Set(false) end
-        rebirthStartTime = os.clock()
-        rebStatus.Text = "Status: Rebirthing..."; rebStatus.TextColor3 = Color3.fromRGB(80, 255, 120)
-        task.spawn(function()
-            while isRebirthActive do
-                local currentReb = rebirthsStat.Value
-                local targetStrength = 5000 + currentReb * 2550
-                if strengthStat.Value < targetStrength then
-                    LocalPlayer.muscleEvent:FireServer("rep")
-                    rebStatus.Text = "Status: Training Strength..."
-                else
-                    if os.clock() - lastRebirthRequest > (1 / rebirthSpeed) then
-                        lastRebirthRequest = os.clock()
-                        ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-                        rebStatus.Text = "Status: Requesting Rebirth..."
-                    end
-                end
-                task.wait(0.01)
-            end
-        end)
-    else
-        rebStatus.Text = "Status: Inactive"; rebStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
-    end
-end)
-
-rebirthsStat:GetPropertyChangedSignal("Value"):Connect(function()
-    local current = rebirthsStat.Value
-    if current > lastRebirthCount then
-        rebirthGained = rebirthGained + (current - lastRebirthCount)
-        rebStats.Text = "Rebirths: " .. formatNumber(current) .. " | Gained: " .. formatNumber(rebirthGained)
-        lastRebirthCount = current
-    end
-end)
-
-FastFarming:AddLabel("=============================================================")
-
-FastFarming:AddLabel("💪 Fast Strength")
-local strStatus = FastFarming:AddLabel("Status: Inactive"); strStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
-local strRuntime = FastFarming:AddLabel("Runtime: 0d 0h 0m 0s")
-local strStats = FastFarming:AddLabel("Strength: " .. formatNumber(strengthStat.Value) .. " | Gained: 0")
-local strDura = FastFarming:AddLabel("Durability: " .. formatNumber(durabilityStat.Value) .. " | Gained: 0")
-local strPace = FastFarming:AddLabel("Strength: --/S | --/Min | --/Hour | --/Day | --/Week")
-local strAvg = FastFarming:AddLabel("Durability: --/S | --/Min | --/Hour | --/Day | --/Week")
-
-FastFarming:AddButton("Reset Calcs (Strength)", function()
-    strengthGained = 0; lastStrength = strengthStat.Value
-    strengthTotalTime = 0; strengthStartTime = os.clock()
-    strStats.Text = "Strength: " .. formatNumber(strengthStat.Value) .. " | Gained: 0"
-    strPace.Text = "Strength: --/S | --/Min | --/Hour | --/Day | --/Week"
-end)
-
-FastFarming:AddTextBox("...", function(inputText)
-    local val = tonumber(inputText)
-    if val and val > 0 then repSpeed = math.clamp(math.floor(val), 1, 1100) end
-end, {placeholder = "Enter reps/s (e.g. 462)"})
-
-FastStrengthToggle = FastFarming:AddSwitch("💪 Start Farm", function(state)
-    isStrengthActive = state
-    if state then
-        if isRebirthActive then rebToggle:Set(false) end
-        strengthStartTime = os.clock()
-        strStatus.Text = "Status: Farming"; strStatus.TextColor3 = Color3.fromRGB(80, 255, 120)
-        task.spawn(function()
-            local tokens = 0
-            local lastTick = os.clock()
-            while isStrengthActive do
-                local now = os.clock()
-                local dt = now - lastTick
-                lastTick = now
-                tokens = math.min(24, tokens + repSpeed * dt)
-                while tokens >= 1 do
-                    LocalPlayer.muscleEvent:FireServer("rep")
-                    tokens = tokens - 1
-                end
-                task.wait()
-            end
-        end)
-    else
-        strStatus.Text = "Status: Inactive"; strStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
-    end
-end)
-
-strengthStat:GetPropertyChangedSignal("Value"):Connect(function()
-    local current = strengthStat.Value
-    if current > lastStrength then
-        strengthGained = strengthGained + (current - lastStrength)
-        strStats.Text = "Strength: " .. formatNumber(current) .. " | Gained: " .. formatNumber(strengthGained)
-        lastStrength = current
-    end
-end)
-
-task.spawn(function()
-    while true do
-        if isRebirthActive then
-            local elapsed = rebirthTotalTime + (os.clock() - rebirthStartTime)
-            rebRuntime.Text = string.format("Runtime: %dd %dh %dm %ds", math.floor(elapsed / 86400), math.floor((elapsed % 86400) / 3600), math.floor((elapsed % 3600) / 60), math.floor(elapsed % 60))
-            local hours = elapsed / 3600
-            if hours > 0 then
-                local rateH = rebirthGained / hours
-                rebPace.Text = string.format("Pace: %s/Min | %s/Hour | %s/Day | %s/Week", formatNumber(rateH / 60), formatNumber(rateH), formatNumber(rateH * 24), formatNumber(rateH * 168))
-                rebAverage.Text = string.format("Average: %s/Min | %s/Hour | %s/Day | %s/Week", formatNumber(rateH / 60), formatNumber(rateH), formatNumber(rateH * 24), formatNumber(rateH * 168))
-            end
-        end
-        if isStrengthActive then
-            local elapsed = strengthTotalTime + (os.clock() - strengthStartTime)
-            strRuntime.Text = string.format("Runtime: %dd %dh %dm %ds", math.floor(elapsed / 86400), math.floor((elapsed % 86400) / 3600), math.floor((elapsed % 3600) / 60), math.floor(elapsed % 60))
-            local seconds = elapsed
-            if seconds > 0 then
-                local rateS = strengthGained / seconds
-                strPace.Text = string.format("Strength: %s/S | %s/Min | %s/Hour | %s/Day | %s/Week", formatNumber(rateS), formatNumber(rateS * 60), formatNumber(rateS * 3600), formatNumber(rateS * 86400), formatNumber(rateS * 604800))
-            end
-        end
-        task.wait(1)
-    end
-end)
-
-FastFarming:AddLabel("This Tab Made By Henne ❤️")
+local windowLegacy = LegacyWindow
 
 -- ============================================
--- CHRISTMAS TAB
+-- SILENCE FAST FARM & BOSS CORE BRIDGE
 -- ============================================
--- ============================================
--- CHRISTMAS TAB (Düzeltilmiş)
--- ============================================
--- ============================================
--- CHRISTMAS TAB
--- ============================================
-local Christmas = window:AddTab("🎄 Christmas")
+local Events = safeWait(ReplicatedStorage, "rEvents", 8)
+local Shared = safeWait(ReplicatedStorage, "shared", 8)
 
-Christmas:AddLabel("🎅 Christmas Bosses")
-Christmas:AddLabel("─────────────────────────")
-
-local christmasBosses = {
-    "Cookie Crusher",
-    "Frostfang Yeti",
-    "Peppermint Commander",
-    "Krampus Warlord",
-    "North Star Titan"
+local PlayerData = {
+    Leaderstats = safeWait(LocalPlayer, "leaderstats", 8),
+    MachineInUse = safeWait(LocalPlayer, "machineInUse", 8),
+    CurrentMap = safeWait(LocalPlayer, "currentMap", 8),
 }
 
-local selectedBoss = nil
-local autoKillActive = false
-local killConnection = nil
-local totalDamage = 0
-local lastHealth = nil
+local Remotes = {
+    Machine = Events and safeWait(Events, "machineInteractRemote", 5),
+    Travel = Events and safeWait(Events, "areaTravelRemote", 5),
+    EquipPet = Events and safeWait(Events, "equipPetEvent", 5),
+    Rebirth = Events and safeWait(Events, "rebirthRemote", 5),
+    Body = Events and safeWait(Events, "changeSpeedSizeRemote", 5),
+    SaveSetting = Events and safeWait(Events, "savePlayerSizeEvent", 5),
+    Muscle = safeWait(LocalPlayer, "muscleEvent", 8),
+}
 
--- Labels
-local bossLabel = Christmas:AddLabel("Boss: None")
-bossLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+local Folders = {
+    Machines = safeWait(workspace, "machinesFolder", 8),
+    Areas = safeWait(workspace, "areaCircles", 8),
+}
 
-local healthLabel = Christmas:AddLabel("Health: 0 / 0")
-healthLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
-
-local damageLabel = Christmas:AddLabel("Your Damage: 0")
-damageLabel.TextColor3 = Color3.fromRGB(100, 255, 150)
-
-local statusLabel = Christmas:AddLabel("Status: Idle")
-statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-
-Christmas:AddLabel("─────────────────────────")
-
--- Boss Dropdown
-local bossDropdown = Christmas:AddDropdown("Select Boss", function(choice)
-    selectedBoss = choice
-    bossLabel.Text = "Boss: " .. choice
-    totalDamage = 0
-    lastHealth = nil
-    damageLabel.Text = "Your Damage: 0"
-    statusLabel.Text = "Status: Boss Selected"
-end)
-
-for _, name in ipairs(christmasBosses) do
-    bossDropdown:Add(name)
+local function waitUntil(seconds, condition)
+    local deadline = os.clock() + seconds
+    while not condition() do
+        if os.clock() >= deadline then return false end
+        task.wait()
+    end
+    return true
 end
 
--- Format number
-local function formatNum(n)
-    if not n then return "0" end
-    if n >= 1e12 then return string.format("%.2fT", n/1e12)
-    elseif n >= 1e9 then return string.format("%.2fB", n/1e9)
-    elseif n >= 1e6 then return string.format("%.2fM", n/1e6)
-    elseif n >= 1e3 then return string.format("%.2fK", n/1e3)
-    else return tostring(math.floor(n)) end
+local Scope = {}
+Scope.__index = Scope
+function Scope.new(parent)
+    local self = setmetatable({ Items = {} }, Scope)
+    if parent then parent:Add(function() self:Clean() end) end
+    return self
+end
+function Scope:Add(fn) table.insert(self.Items, fn) end
+function Scope:Spawn(fn, ...)
+    local th = task.spawn(fn, ...)
+    self:Add(function()
+        if th ~= coroutine.running() then
+            pcall(task.cancel, th)
+        end
+    end)
+    return th
+end
+function Scope:Loop(interval, fn)
+    local active = true
+    self:Add(function() active = false end)
+    return self:Spawn(function()
+        while active do
+            pcall(fn)
+            task.wait(interval)
+        end
+    end)
+end
+function Scope:Clean()
+    local items = self.Items
+    self.Items = {}
+    for i = #items, 1, -1 do
+        pcall(items[i])
+    end
 end
 
--- Find the boss model
-local function findBoss(name)
-    local result = nil
-    pcall(function()
-        -- Search by CollectionService tag
-        for _, obj in ipairs(CollectionService:GetTagged("BossEventBoss")) do
-            if obj:IsA("Model") and obj:IsDescendantOf(workspace) then
-                local display = workspace:GetAttribute("BossDisplayName") or obj.Name
-                if string.find(string.lower(display), string.lower(name)) or string.find(string.lower(obj.Name), string.lower(name)) then
-                    result = obj
-                    return
+local Root = Scope.new()
+
+local Tables = {
+    Stats = {
+        Leaderstats = { "Strength", "Rebirths", "Durability", "Agility", "Kills", "Brawls", "Gems" },
+        NumberSuffixes = {
+            { 1e33, "Dc" }, { 1e30, "No" }, { 1e27, "Oc" }, { 1e24, "Sp" }, { 1e21, "Sx" },
+            { 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" },
+        },
+        PingThresholds = { Normal = 220, High = 350, RebirthCooldownSec = 5.95 },
+    },
+    Pets = {
+        MaxEquipped = 8,
+        SwapCooldownSec = 1.5,
+        PackKeywords = {
+            Rebirth = { "overlord", "rebirth", "pack", "x2", "double" },
+            Boss = { "boss", "raid", "slayer", "hunter" },
+        },
+    },
+}
+
+local Modules = {
+    Format = {}, Character = {}, Machines = {}, Control = {},
+    Pets = {}, Reps = {}, Training = {}, Farming = {}, Bosses = {}, Body = {}, Webhook = {},
+}
+
+function Modules.Format.Number(v)
+    local s = math.abs(v)
+    for _, x in ipairs(Tables.Stats.NumberSuffixes) do
+        if s >= x[1] then return string.format("%.2f%s", v / x[1], x[2]) end
+    end
+    return tostring(math.floor(v))
+end
+function Modules.Format.Short(v)
+    return (Modules.Format.Number(v):gsub("%.?0+(%a)$", "%1"))
+end
+function Modules.Format.Parse(text)
+    if type(text) ~= "string" then return nil end
+    local c = text:gsub("%s", "")
+    local d, l = c:match("^(%d+%.?%d*)(%a*)$")
+    if not d then return nil end
+    if l == "" then return math.round(tonumber(d)) end
+    for _, x in ipairs(Tables.Stats.NumberSuffixes) do
+        if x[2]:lower() == l:lower() then return math.round(tonumber(d) * x[1]) end
+    end
+    return nil
+end
+function Modules.Format.Duration(sec)
+    sec = math.max(0, math.floor(sec))
+    local clock = string.format("%02d:%02d:%02d", sec % 86400 // 3600, sec % 3600 // 60, sec % 60)
+    return sec >= 86400 and `{sec // 86400}d {clock}` or clock
+end
+
+function Modules.Character:IsAlive()
+    local c = LocalPlayer.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    local r = c and c:FindFirstChild("HumanoidRootPart")
+    if h and h.Health > 0 and r then
+        self.Model, self.Humanoid, self.Root = c, h, r
+        return true
+    end
+    return false
+end
+function Modules.Character:MoveTo(cf)
+    if not self:IsAlive() then return false end
+    Modules.Machines:Leave()
+    self.Root.CFrame = cf
+    self.Root.AssemblyLinearVelocity = Vector3.zero
+    self.Root.AssemblyAngularVelocity = Vector3.zero
+    return true
+end
+
+Modules.Machines = { Entries = {}, Blacklist = {} }
+function Modules.Machines:Current()
+    local s = PlayerData.MachineInUse and PlayerData.MachineInUse.Value
+    return s and s.Parent
+end
+function Modules.Machines:IsOccupied(m)
+    local u = m:GetAttribute("InUseUserId")
+    return u ~= nil and u ~= 0 and u ~= LocalPlayer.UserId
+end
+function Modules.Machines:Leave()
+    if not PlayerData.MachineInUse or not PlayerData.MachineInUse.Value then return end
+    if Modules.Character:IsAlive() and Modules.Character.Humanoid.SeatPart then
+        Modules.Character.Humanoid.Sit = false
+    elseif Remotes.Machine and Remotes.Machine:IsA("RemoteFunction") then
+        pcall(Remotes.Machine.InvokeServer, Remotes.Machine, "leaveMachine")
+    end
+    waitUntil(1, function() return not PlayerData.MachineInUse or PlayerData.MachineInUse.Value == nil end)
+end
+function Modules.Machines:Mount(m)
+    local seat = m:FindFirstChild("interactSeat")
+    if not seat or not Modules.Character:IsAlive() or self:IsOccupied(m) then return false end
+    Modules.Character:MoveTo(seat.CFrame + Vector3.yAxis * 3)
+    task.wait(0.2)
+    if Remotes.Machine and Remotes.Machine:IsA("RemoteFunction") then
+        pcall(Remotes.Machine.InvokeServer, Remotes.Machine, "useMachine", seat)
+    end
+    return waitUntil(1.5, function() return PlayerData.MachineInUse and PlayerData.MachineInUse.Value == seat end)
+end
+function Modules.Machines:All()
+    if #self.Entries == 0 and Folders.Machines then
+        for _, m in ipairs(Folders.Machines:GetChildren()) do
+            local g, rt, ex = m:FindFirstChild("strengthGain"), m:FindFirstChild("repTime"), m:FindFirstChild("machineType")
+            if g and rt and ex then
+                table.insert(self.Entries, { Model = m, Gain = g.Value, RepTime = rt.Value, Exercise = ex.Value })
+            end
+        end
+        table.sort(self.Entries, function(a, b) return a.Gain > b.Gain end)
+    end
+    return self.Entries
+end
+function Modules.Machines:Board(allowFallback)
+    if allowFallback == nil then allowFallback = true end
+    local cur = self:Current()
+    if cur and cur.Parent and not self:IsOccupied(cur) then
+        return { Model = cur, RepTime = (cur:FindFirstChild("repTime") and cur.repTime.Value) or 1 }
+    end
+    for _, e in ipairs(self:All()) do
+        local exp = self.Blacklist[e.Model]
+        if e.Model.Parent and not (exp and os.clock() < exp) and not self:IsOccupied(e.Model) then
+            if self:Mount(e.Model) then return e end
+            self.Blacklist[e.Model] = os.clock() + 15
+            if not allowFallback then break end
+        end
+    end
+    return nil
+end
+
+local function loadModule(path)
+    if not Shared then return nil end
+    local ok, mod = pcall(function()
+        local cur = ReplicatedStorage
+        for part in string.gmatch(path, "[^/]+") do
+            cur = cur:WaitForChild(part, 3)
+        end
+        return require(cur)
+    end)
+    return ok and mod or nil
+end
+
+local Game = {
+    Functions = loadModule("shared/modules/GlobalFunctions"),
+    Bosses = loadModule("shared/config/BossEventConfig"),
+    AlienBosses = loadModule("shared/config/AlienBossConfig"),
+    ChristmasBosses = loadModule("shared/config/ChristmasBossConfig"),
+}
+function Game:RepSpeed()
+    if self.Functions and type(self.Functions.calculatePetRepTimeBoost) == "function" then
+        local ok, val = pcall(self.Functions.calculatePetRepTimeBoost, LocalPlayer)
+        if ok and type(val) == "number" then return val end
+    end
+    return 0
+end
+
+Modules.Control = { Priority = { Boss = 1, Training = 5 }, Jobs = {}, Session = Scope.new(Root), Watcher = Scope.new(Root) }
+function Modules.Control:Add(job)
+    job.Enabled = false
+    table.insert(self.Jobs, job)
+    table.sort(self.Jobs, function(a, b) return a.Priority < b.Priority end)
+    return job
+end
+function Modules.Control:Pick()
+    for _, job in ipairs(self.Jobs) do
+        if job.Enabled and (not job.Ready or job:Ready()) then return job end
+    end
+end
+function Modules.Control:Halt()
+    local job = self.Current
+    self.Current = nil
+    self.Session:Clean()
+    if job and job.Stop then pcall(job.Stop, job) end
+end
+function Modules.Control:Start(job)
+    self.Current = job
+    self.Session:Spawn(function()
+        while self.Current == job and job.Enabled do
+            pcall(job.Run, job, self.Session)
+            task.wait(job.Interval or 0)
+        end
+    end)
+end
+function Modules.Control:Step()
+    if not Modules.Character:IsAlive() then return end
+    local job = self:Pick()
+    if job == self.Current then return end
+    self:Halt()
+    if job then self:Start(job) end
+end
+function Modules.Control:Wake()
+    if self.Awake then return end
+    self.Awake = true
+    self.Watcher:Spawn(function()
+        while true do
+            local any = false
+            for _, j in ipairs(self.Jobs) do if j.Enabled then any = true; break end end
+            if not any then break end
+            self:Step()
+            task.wait(0.1)
+        end
+        self.Awake = false
+        self:Halt()
+    end)
+end
+function Modules.Control:SetEnabled(job, enabled)
+    job.Enabled = enabled
+    if enabled then self:Wake() elseif self.Current == job then self:Halt() end
+end
+
+Modules.Reps = { Rate = 600, PerStep = 2, PingAdaptive = true, MaxPing = 350 }
+function Modules.Reps:Ping()
+    local ok, p = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+    if ok and type(p) == "number" and p > 0 then return p end
+    return LocalPlayer:GetNetworkPing() * 1000
+end
+function Modules.Reps:EffectiveRate()
+    local base = math.max(self.Rate, 20)
+    if not self.PingAdaptive then return base end
+    local ping = self:Ping()
+    if ping > self.MaxPing then return math.max(60, math.floor(base * 0.35)) end
+    if ping > Tables.Stats.PingThresholds.Normal then return math.max(120, math.floor(base * 0.65)) end
+    return base
+end
+function Modules.Reps:FireRep()
+    local ev = Remotes.Muscle or LocalPlayer:FindFirstChild("muscleEvent")
+    if ev and ev:IsA("RemoteEvent") then ev:FireServer("rep") end
+end
+function Modules.Reps:Fast(_, condition)
+    local pending, elapsed = 0, 0
+    while condition() do
+        local rate = self:EffectiveRate()
+        pending = math.min(pending + elapsed * rate, rate * 0.25 + 1)
+        while pending >= 1 do pending -= 1; self:FireRep() end
+        elapsed = RunService.Heartbeat:Wait()
+    end
+end
+function Modules.Reps:Steady(condition)
+    while condition() do self:FireRep(); task.wait(0.05) end
+end
+
+Modules.Pets = { Backup = nil, LastSwapAt = 0 }
+function Modules.Pets:Equipped()
+    local map, list = {}, {}
+    local eq = LocalPlayer:FindFirstChild("equippedPets")
+    if not eq then return map, list end
+    for _, s in ipairs(eq:GetChildren()) do
+        local r = s:FindFirstChild("petReference")
+        if r and r.Value then map[r.Value] = true; table.insert(list, r.Value) end
+    end
+    return map, list
+end
+function Modules.Pets:CaptureBackup()
+    if self.Backup then return end
+    local _, list = self:Equipped()
+    if #list > 0 then self.Backup = list end
+end
+function Modules.Pets:RestoreBackup()
+    if not self.Backup or #self.Backup == 0 then return end
+    self:Swap(self.Backup, true)
+    self.Backup = nil
+end
+local function matchesAnyKeyword(nameLower, list)
+    for _, kw in ipairs(list) do
+        if nameLower:find(kw, 1, true) then return true end
+    end
+    return false
+end
+function Modules.Pets:Owned()
+    local out = {}
+    local pf = LocalPlayer:FindFirstChild("petsFolder")
+    if not pf then return out end
+    for _, rarity in ipairs(pf:GetChildren()) do
+        for _, pet in ipairs(rarity:GetChildren()) do
+            local perks = pet:FindFirstChild("perksFolder")
+            local nl = pet.Name:lower()
+            local isRebirth = matchesAnyKeyword(nl, Tables.Pets.PackKeywords.Rebirth)
+            table.insert(out, {
+                Pet = pet,
+                Base = perks and perks:FindFirstChild("strength") and perks.strength.Value or 0,
+                Speed = perks and perks:FindFirstChild("repTimeBoostPercent") and perks.repTimeBoostPercent.Value or 0,
+                Strength = perks and perks:FindFirstChild("strengthGainPercent") and perks.strengthGainPercent.Value or 0,
+                Boss = perks and perks:FindFirstChild("bossDamagePercent") and perks.bossDamagePercent.Value or 0,
+                Rebirth = isRebirth and 2 or 0,
+            })
+        end
+    end
+    return out
+end
+function Modules.Pets:CountRebirth()
+    local c = 0
+    for _, e in ipairs(self:Owned()) do if e.Rebirth > 0 then c += 1 end end
+    return c
+end
+function Modules.Pets:ForStrength()
+    local list = self:Owned()
+    table.sort(list, function(a, b)
+        return (a.Speed * 1.35 + a.Strength * 1.25 + a.Base + a.Rebirth * 50)
+             > (b.Speed * 1.35 + b.Strength * 1.25 + b.Base + b.Rebirth * 50)
+    end)
+    local out = {}
+    for i = 1, math.min(Tables.Pets.MaxEquipped, #list) do table.insert(out, list[i].Pet) end
+    return out
+end
+function Modules.Pets:ForRebirth()
+    local list = self:Owned()
+    table.sort(list, function(a, b)
+        if a.Rebirth ~= b.Rebirth then return a.Rebirth > b.Rebirth end
+        return (a.Speed + a.Strength) > (b.Speed + b.Strength)
+    end)
+    local out = {}
+    for i = 1, math.min(Tables.Pets.MaxEquipped, #list) do
+        if list[i].Rebirth > 0 or i <= 4 then table.insert(out, list[i].Pet) end
+    end
+    return out
+end
+function Modules.Pets:ForPerk(perk)
+    local list = self:Owned()
+    table.sort(list, function(a, b) return (a[perk] or 0) > (b[perk] or 0) end)
+    local out = {}
+    for i = 1, math.min(Tables.Pets.MaxEquipped, #list) do
+        if (list[i][perk] or 0) > 0 then table.insert(out, list[i].Pet) end
+    end
+    return out
+end
+function Modules.Pets:Swap(pets, force)
+    if not Remotes.EquipPet or not pets or #pets == 0 then return end
+    if not force and (os.clock() - self.LastSwapAt) < Tables.Pets.SwapCooldownSec then return end
+    local eq = self:Equipped()
+    local same = true
+    for _, p in ipairs(pets) do if not eq[p] then same = false; break end end
+    if same and not force then return end
+    self.LastSwapAt = os.clock()
+    for p in pairs(eq) do
+        if not table.find(pets, p) then
+            pcall(Remotes.EquipPet.FireServer, Remotes.EquipPet, "unequipPet", p)
+            task.wait(0.03)
+        end
+    end
+    for _, p in ipairs(pets) do
+        if not eq[p] then
+            pcall(Remotes.EquipPet.FireServer, Remotes.EquipPet, "equipPet", p)
+            task.wait(0.03)
+        end
+    end
+end
+
+Modules.Training = {}
+function Modules.Training:Punch(part)
+    if not Modules.Character:IsAlive() then return end
+    local tool = Modules.Character.Model:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+    if tool and tool.Parent ~= Modules.Character.Model then Modules.Character.Humanoid:EquipTool(tool) end
+    for _, n in ipairs({ "RightHand", "LeftHand" }) do
+        local h = Modules.Character.Model:FindFirstChild(n)
+        if h and part and typeof(firetouchinterest) == "function" then
+            pcall(firetouchinterest, part, h, 0)
+            pcall(firetouchinterest, part, h, 1)
+        end
+    end
+    if Remotes.Muscle then
+        pcall(Remotes.Muscle.FireServer, Remotes.Muscle, "punch", "rightHand")
+        pcall(Remotes.Muscle.FireServer, Remotes.Muscle, "punch", "leftHand")
+    end
+end
+
+Modules.Farming = {
+    UseBestPets = true, RestorePetsOnStop = true, UseMachine = true,
+    PackMode = "Auto", NextRebirthAt = 0, LastRebirthCount = nil,
+    Status = "Idle", RebirthsDone = 0, StrengthGainSession = 0, LastStrength = nil, Target = nil,
+}
+function Modules.Farming:RebirthCost()
+    local ls = PlayerData.Leaderstats
+    local r = (ls and ls:FindFirstChild("Rebirths") and ls.Rebirths.Value) or 0
+    if Game.Functions and type(Game.Functions.calculateRequiredRebirthStrength) == "function" then
+        local ok, val = pcall(Game.Functions.calculateRequiredRebirthStrength, r, LocalPlayer)
+        if ok and type(val) == "number" then return val end
+    end
+    return 10000 + r * 5000
+end
+function Modules.Farming:CurrentStrength()
+    local ls = PlayerData.Leaderstats
+    local s = (ls and ls:FindFirstChild("Strength") and ls.Strength.Value) or 0
+    if self.LastStrength then
+        local d = s - self.LastStrength
+        if d > 0 then self.StrengthGainSession += d end
+    end
+    self.LastStrength = s
+    return s
+end
+function Modules.Farming:HasEnoughStrength() return self:CurrentStrength() >= self:RebirthCost() end
+function Modules.Farming:EquipBest() local p = Modules.Pets:ForStrength(); if #p > 0 then Modules.Pets:Swap(p) end end
+function Modules.Farming:EquipFor(perk) local p = Modules.Pets:ForPerk(perk); if #p > 0 then Modules.Pets:Swap(p) end end
+function Modules.Farming:ApplyPetsForMode(mode)
+    if not self.UseBestPets then return end
+    Modules.Pets:CaptureBackup()
+    local p = mode == "Rebirth" and Modules.Pets:ForRebirth() or Modules.Pets:ForStrength()
+    if #p > 0 then Modules.Pets:Swap(p) end
+end
+function Modules.Farming:Rebirth()
+    local ls = PlayerData.Leaderstats
+    local r = (ls and ls:FindFirstChild("Rebirths") and ls.Rebirths.Value) or 0
+    if self.LastRebirthCount == nil then self.LastRebirthCount = r end
+    if r > self.LastRebirthCount then self.RebirthsDone += (r - self.LastRebirthCount); self.LastRebirthCount = r end
+    if self.Target and r >= self.Target then
+        self.Status = "Target Reached"
+        if self.RebirthSwitch and type(self.RebirthSwitch.Set) == "function" then pcall(self.RebirthSwitch.Set, self.RebirthSwitch, false) end
+        Modules.Control:SetEnabled(self.RebirthJob, false)
+        return
+    end
+    if self:HasEnoughStrength() and os.clock() >= self.NextRebirthAt and Remotes.Rebirth then
+        self.Status = "Rebirthing..."
+        local ok = pcall(Remotes.Rebirth.InvokeServer, Remotes.Rebirth, "rebirthRequest")
+        self.NextRebirthAt = os.clock() + (ok and Tables.Stats.PingThresholds.RebirthCooldownSec or 2.5)
+        task.wait(0.25)
+        local nr = (ls and ls:FindFirstChild("Rebirths") and ls.Rebirths.Value) or r
+        if nr > self.LastRebirthCount then self.RebirthsDone += (nr - self.LastRebirthCount); self.LastRebirthCount = nr end
+    end
+end
+function Modules.Farming:SetJob(job, enabled)
+    if enabled then
+        Modules.Pets:CaptureBackup()
+    else
+        local other = (job == self.RebirthJob and self.StrengthJob.Enabled) or (job == self.StrengthJob and self.RebirthJob.Enabled)
+        if not other then
+            if self.RestorePetsOnStop then Modules.Pets:RestoreBackup() end
+            Modules.Machines:Leave()
+            self.Status = "Idle"
+        end
+    end
+    Modules.Control:SetEnabled(job, enabled)
+end
+Modules.Farming.RebirthJob = Modules.Control:Add({
+    Name = "Fast Rebirth", Priority = Modules.Control.Priority.Training, Interval = 0,
+    Run = function()
+        local f = Modules.Farming
+        local canR = f:HasEnoughStrength()
+        if f.PackMode == "RebirthPack" then f:ApplyPetsForMode("Rebirth")
+        elseif f.PackMode == "RepPack" then f:ApplyPetsForMode("Strength")
+        else f:ApplyPetsForMode(canR and "Rebirth" or "Strength") end
+        if canR then f:Rebirth(); return end
+        f.Status = "Farming for Rebirth"
+        local entry = f.UseMachine and Modules.Machines:Board(true) or nil
+        Modules.Reps:Fast(entry and entry.RepTime or 1, function() return f.RebirthJob.Enabled and not f:HasEnoughStrength() end)
+        f:Rebirth()
+    end,
+    Stop = function() Modules.Machines:Leave() end,
+})
+Modules.Farming.StrengthJob = Modules.Control:Add({
+    Name = "Fast Strength", Priority = Modules.Control.Priority.Training + 0.1, Interval = 0,
+    Run = function()
+        local f = Modules.Farming
+        f.Status = "Fast Strength"
+        f:ApplyPetsForMode(f.PackMode == "RebirthPack" and "Rebirth" or "Strength")
+        local entry = f.UseMachine and Modules.Machines:Board(true) or nil
+        Modules.Reps:Fast(entry and entry.RepTime or 1, function() return f.StrengthJob.Enabled end)
+    end,
+    Stop = function() Modules.Machines:Leave() end,
+})
+
+Modules.Body = {}
+function Modules.Body:Set(size, speed)
+    if not Remotes.Body then return end
+    pcall(Remotes.Body.InvokeServer, Remotes.Body, "changeSize", size)
+    if speed then pcall(Remotes.Body.InvokeServer, Remotes.Body, "changeSpeed", speed) end
+end
+
+Modules.Webhook = {
+    Kinds = { "Boss Spawned", "Chest Rewards", "Boss Despawned" },
+    Messages = { "Boss Spawned", "Chest Rewards", "Boss Despawned" },
+}
+function Modules.Webhook:SetLink(text)
+    local link = tostring(text or ""):match("^%s*(.-)%s*$")
+    local host, path = link:match("^https://([^/]+)(/api/webhooks/%d+/[%w_%-]+)$")
+    self.Link = (host == "discord.com" or host == "discordapp.com") and `https://{host}{path}` or nil
+    return self.Link ~= nil or link == ""
+end
+function Modules.Webhook:SetEnabled(e) self.IsEnabled = e end
+function Modules.Webhook:Send(kind, title, text, color)
+    if not self.Link then return end
+    if kind and not (self.IsEnabled and table.find(self.Messages, kind)) then return end
+    local send = request or http_request or (type(http) == "table" and http.request)
+    if type(send) ~= "function" then return end
+    pcall(send, {
+        Url = self.Link, Method = "POST",
+        Headers = { ["Content-Type"] = "application/json" },
+        Body = HttpService:JSONEncode({ embeds = {{ title = title, description = text, color = color and tonumber(color:ToHex(), 16) or 0x34C759 }} }),
+    })
+end
+
+Modules.Bosses = { UseBestPets = true, GrowsBody = true, OpensChests = true, LongestFight = 8, Selected = {}, ActiveKey = nil, FightStartedAt = 0 }
+function Modules.Bosses:Titles()
+    local t = {}
+    for _, tier in ipairs(Game.Bosses and Game.Bosses.RARITIES or {}) do table.insert(t, tier.DisplayName) end
+    for _, cfg in ipairs({ Game.AlienBosses, Game.ChristmasBosses }) do
+        if cfg and cfg.ENABLED then for _, info in ipairs(cfg.BOSSES or {}) do table.insert(t, info.DisplayName) end end
+    end
+    return t
+end
+for _, title in ipairs(Modules.Bosses:Titles()) do Modules.Bosses.Selected[title] = true end
+function Modules.Bosses:Pick()
+    if Game.Bosses and workspace:GetAttribute(Game.Bosses.ATTR_ACTIVE) then
+        local idx = workspace:GetAttribute(Game.Bosses.ATTR_RARITY)
+        local tier = Game.Bosses.RARITIES and Game.Bosses.RARITIES[idx]
+        if tier and self.Selected[tier.DisplayName] then
+            for _, m in ipairs(CollectionService:GetTagged(Game.Bosses.BOSS_TAG)) do
+                if m:IsDescendantOf(workspace) then
+                    return {
+                        Model = m, Title = tier.DisplayName,
+                        Key = tostring(idx) .. ":" .. tostring(m:GetDebugId()),
+                        Health = function() return workspace:GetAttribute(Game.Bosses.ATTR_HEALTH) or 0 end,
+                        MaxHealth = workspace:GetAttribute(Game.Bosses.ATTR_MAX_HEALTH) or tier.MaxHealth,
+                    }
                 end
             end
         end
-        -- Fallback: search by name
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("Model") and string.find(string.lower(obj.Name), string.lower(name)) then
-                result = obj
-                return
+    end
+end
+function Modules.Bosses:DescribeTarget()
+    local b = self.Target or self:Pick()
+    if not b then return "None", "None" end
+    local hp, maxHp = b.Health(), math.max(b.MaxHealth, 1)
+    return b.Title, `{Modules.Format.Short(hp)} of {Modules.Format.Short(maxHp)} ({math.ceil(hp / maxHp * 100)}%)`
+end
+function Modules.Bosses:DescribeNext()
+    if not Game.Bosses then return "Unknown" end
+    if workspace:GetAttribute(Game.Bosses.ATTR_ACTIVE) then return `{workspace:GetAttribute(Game.Bosses.ATTR_DISPLAY_NAME) or "Boss"} is here` end
+    local t = workspace:GetAttribute(Game.Bosses.ATTR_NEXT_TIME)
+    return t and Modules.Format.Duration(math.max(t - workspace:GetServerTimeNow(), 0)) or "Unknown"
+end
+function Modules.Bosses:DescribePower() return Modules.Format.Short(LocalPlayer:GetAttribute("ChristmasPower") or 0) end
+function Modules.Bosses:Fight(boss)
+    if self.ActiveKey ~= boss.Key then
+        self.ActiveKey = boss.Key
+        self.FightStartedAt = os.clock()
+        Modules.Webhook:Send("Boss Spawned", "Boss Spawned", `**{boss.Title}** appeared!`, COLORS.Purple)
+    end
+    if self.GrowsBody and Game.Bosses then Modules.Body:Set(Game.Bosses.ARENA_PLAYER_SIZE_CAP, Game.Bosses.ARENA_PLAYER_SPEED_CAP) end
+    if self.UseBestPets then Modules.Pets:CaptureBackup(); Modules.Farming:EquipFor("Boss") end
+    local hitbox = boss.Model:FindFirstChild(Game.Bosses and Game.Bosses.BOSS_DAMAGE_HITBOX_NAME or "BossDamageHitbox", true)
+    while Modules.Bosses.Job.Enabled and boss.Model.Parent and boss.Health() > 0 do
+        if (os.clock() - self.FightStartedAt) >= (self.LongestFight or 8) * 60 then break end
+        if hitbox and Modules.Character:IsAlive() then
+            Modules.Character.Root.CFrame = hitbox.CFrame * CFrame.new(0, 0, 8)
+            Modules.Training:Punch(hitbox)
+        end
+        task.wait(0.25)
+    end
+    local opened = 0
+    if self.OpensChests then
+        for _, chest in ipairs(CollectionService:GetTagged(Game.Bosses and Game.Bosses.CHEST_TAG or "BossEventChest")) do
+            if chest:IsDescendantOf(workspace) and Modules.Character:IsAlive() then
+                Modules.Character.Root.CFrame = chest:GetPivot() * CFrame.new(0, 3, 4)
+                local prompt = chest:FindFirstChildWhichIsA("ProximityPrompt", true)
+                if prompt and type(fireproximityprompt) == "function" then pcall(fireproximityprompt, prompt); opened += 1 end
             end
         end
-    end)
-    return result
+    end
+    if opened > 0 then Modules.Webhook:Send("Chest Rewards", "Chest Rewards", `Opened **{opened}** chest(s).`, COLORS.Yellow) end
+    if not boss.Model.Parent or boss.Health() <= 0 then
+        Modules.Webhook:Send("Boss Despawned", "Boss Defeated / Despawned", `**{boss.Title}** is down.`, COLORS.Green)
+        self.ActiveKey = nil
+    end
+end
+Modules.Bosses.Job = Modules.Control:Add({
+    Name = "Auto Boss", Priority = Modules.Control.Priority.Boss, Interval = 0.2,
+    Ready = function() return Modules.Bosses:Pick() ~= nil end,
+    Run = function()
+        local b = Modules.Bosses:Pick()
+        if b then Modules.Bosses.Target = b; Modules.Bosses:Fight(b); Modules.Bosses.Target = nil end
+    end,
+    Stop = function()
+        Modules.Bosses.Target = nil
+        if Modules.Farming.RestorePetsOnStop and not Modules.Farming.RebirthJob.Enabled and not Modules.Farming.StrengthJob.Enabled then
+            Modules.Pets:RestoreBackup()
+        end
+    end,
+})
+Modules.Bosses.PowerJob = Modules.Control:Add({
+    Name = "Christmas Power", Priority = Modules.Control.Priority.Training - 0.2, Interval = 0.1,
+    Run = function() Modules.Reps:Steady(function() return Modules.Bosses.PowerJob.Enabled end) end,
+})
+
+local function setAmount(target, key, text)
+    local amount = Modules.Format.Parse(text)
+    if amount or tostring(text or ""):match("^%s*$") then
+        target[key] = amount
+        return true
+    end
+    return false
 end
 
--- Get boss head / hitbox
-local function getHead(model)
-    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
-    if head and head:IsA("BasePart") then return head end
-
-    local hitbox = model:FindFirstChild("BossDamageHitbox", true) or model:FindFirstChild("Hitbox", true)
-    if hitbox and hitbox:IsA("BasePart") then return hitbox end
-
-    if model.PrimaryPart then return model.PrimaryPart end
-    return model:FindFirstChildWhichIsA("BasePart", true)
+local pageUpdates = {}
+local function refreshPage(tab, interval, cb)
+    table.insert(pageUpdates, { Tab = tab, Interval = interval, Callback = cb, NextAt = 0 })
+    pcall(cb)
 end
-
--- Get health
-local function getHealth(model)
-    local hp, maxhp = 0, 0
-    pcall(function()
-        local stats = model:FindFirstChild("stats") or model:FindFirstChild("Stats")
-        if stats then
-            local h = stats:FindFirstChild("Health") or stats:FindFirstChild("health")
-            local mh = stats:FindFirstChild("MaxHealth") or stats:FindFirstChild("maxHealth")
-            if h then hp = h.Value end
-            if mh then maxhp = mh.Value end
+Root:Loop(0.1, function()
+    for _, u in ipairs(pageUpdates) do
+        if not window.Minimized and (window.Searching or window.Selected == u.Tab) and os.clock() >= u.NextAt then
+            u.NextAt = os.clock() + u.Interval
+            pcall(u.Callback)
         end
-    end)
-    return hp, maxhp
-end
-
--- Auto Kill Switch
-Christmas:AddSwitch("Auto Kill Boss", function(state)
-    autoKillActive = state
-
-    if killConnection then
-        killConnection:Disconnect()
-        killConnection = nil
     end
-
-    if not state then
-        statusLabel.Text = "Status: Stopped"
-        statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-        return
-    end
-
-    if not selectedBoss then
-        statusLabel.Text = "Status: Select a boss first!"
-        statusLabel.TextColor3 = Color3.fromRGB(255, 150, 50)
-        return
-    end
-
-    statusLabel.Text = "Status: Searching..."
-    statusLabel.TextColor3 = Color3.fromRGB(100, 200, 255)
-
-    killConnection = RunService.Heartbeat:Connect(function()
-        if not autoKillActive then return end
-
-        local char = LocalPlayer.Character
-        if not char then return end
-
-        local root = char:FindFirstChild("HumanoidRootPart")
-        local humanoid = char:FindFirstChildOfClass("Humanoid")
-        if not root or not humanoid or humanoid.Health <= 0 then return end
-
-        local boss = findBoss(selectedBoss)
-        if not boss then
-            statusLabel.Text = "Status: Boss not found..."
-            healthLabel.Text = "Health: 0 / 0"
-            return
-        end
-
-        local head = getHead(boss)
-        if not head then return end
-
-        -- Update health
-        local hp, maxhp = getHealth(boss)
-        healthLabel.Text = "Health: " .. formatNum(hp) .. " / " .. formatNum(maxhp)
-
-        -- Damage tracking
-        if lastHealth and hp < lastHealth then
-            totalDamage = totalDamage + (lastHealth - hp)
-            damageLabel.Text = "Your Damage: " .. formatNum(totalDamage)
-        end
-        lastHealth = hp
-
-        if hp <= 0 then
-            statusLabel.Text = "Status: Boss Defeated!"
-            statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
-            return
-        end
-
-        statusLabel.Text = "Status: Attacking " .. selectedBoss
-        statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-
-        -- ================================
-        -- TELEPORT TO HEAD + FOLLOW
-        -- ================================
-        root.CFrame = CFrame.new(head.Position + Vector3.new(0, 3.5, 0), head.Position)
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-
-        -- Equip Punch
-        local punch = char:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
-        if punch then
-            if punch.Parent ~= char then
-                pcall(function() humanoid:EquipTool(punch) end)
-            end
-            if punch:FindFirstChild("attackTime") then
-                punch.attackTime.Value = 0
-            end
-        end
-
-        -- Touch interest
-        local left = char:FindFirstChild("LeftHand")
-        local right = char:FindFirstChild("RightHand")
-
-        pcall(function()
-            if left then
-                firetouchinterest(head, left, 0)
-                firetouchinterest(head, left, 1)
-            end
-            if right then
-                firetouchinterest(head, right, 0)
-                firetouchinterest(head, right, 1)
-            end
-        end)
-
-        -- Fire punches
-        pcall(function()
-            LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
-            LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
-            if punch then punch:Activate() end
-        end)
-    end)
 end)
-
-Christmas:AddButton("Reset Damage", function()
-    totalDamage = 0
-    lastHealth = nil
-    damageLabel.Text = "Your Damage: 0"
-end)
-
-Christmas:AddLabel("─────────────────────────")
-Christmas:AddLabel("Tip: Select boss → Enable Auto Kill")
-Christmas:AddLabel("Merry Christmas!")
 
 -- ============================================
 -- PETS TAB
