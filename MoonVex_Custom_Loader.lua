@@ -2,7 +2,7 @@
 -- UI rebuilt from scratch. The supported-game registry and game scripts
 -- still use the URLs supplied in the original loader.
 
-local KEY = "SLNC" -- Replace with your own key validation system before public release.
+local KEY = "MVHONTOP" -- Replace with your own key validation system before public release.
 local KEY_FILE = "MoonVex/MoonVexKey.txt"
 local DISCORD = "https://discord.gg/9eFf93Kg8D"
 local ROOT = "https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/"
