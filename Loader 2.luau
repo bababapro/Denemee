@@ -1,6 +1,6 @@
-local KEY = "MVONTOP"
+local KEY = "SLNC"
 local KEY_FILE = "Silence/SilenceKey.txt"
-local DISCORD = "https://discord.gg/q6RewTNm6"
+local DISCORD = "https://discord.gg/9eFf93Kg8D"
 local GITHUB = "https://github.com/silencedevs/SilenceScripts"
 local ROOT = "https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/"
 local SCRIPTS = "https://raw.githubusercontent.com/silencedevs/SilenceScripts/"
@@ -157,7 +157,7 @@ environment.SilencePrompt = Library:CreateKeyPrompt({
     Greetings = texts.Greetings,
     Translations = texts.Translations,
     Button = "Execute Silence",
-    Footer = "Made with ♥ by the MoonVex Team",
+    Footer = "Made with ♥ by the Silence Team",
     Link = {
         Title = "Get Key",
         Icon = "discord",
